@@ -16,10 +16,14 @@ bool PreferencesStorage::begin() {
         return false;
     }
 
-    initKeyIfMissing(storage::keys::HOT_LOWER_LIMIT_KEY, storage::defaults::HOT_LOWER_LIMIT_DEFAULT);
-    initKeyIfMissing(storage::keys::HOT_UPPER_LIMIT_KEY, storage::defaults::HOT_UPPER_LIMIT_DEFAULT);
-    initKeyIfMissing(storage::keys::COLD_LOWER_LIMIT_KEY, storage::defaults::COLD_LOWER_LIMIT_DEFAULT);
-    initKeyIfMissing(storage::keys::COLD_UPPER_LIMIT_KEY, storage::defaults::COLD_UPPER_LIMIT_DEFAULT);
+    initKeyIfMissing(storage::keys::HOT_LOWER_LIMIT_KEY,
+                     storage::defaults::HOT_LOWER_LIMIT_DEFAULT);
+    initKeyIfMissing(storage::keys::HOT_UPPER_LIMIT_KEY,
+                     storage::defaults::HOT_UPPER_LIMIT_DEFAULT);
+    initKeyIfMissing(storage::keys::COLD_LOWER_LIMIT_KEY,
+                     storage::defaults::COLD_LOWER_LIMIT_DEFAULT);
+    initKeyIfMissing(storage::keys::COLD_UPPER_LIMIT_KEY,
+                     storage::defaults::COLD_UPPER_LIMIT_DEFAULT);
     initKeyIfMissing(storage::keys::TIMEZONE_KEY, storage::defaults::TIMEZONE_DEFAULT);
     initKeyIfMissing(storage::keys::TIMEZONE_NAME_KEY, storage::defaults::TIMEZONE_NAME_DEFAULT);
 

@@ -23,10 +23,10 @@ ProofingChamber2 is an ESP32-based temperature controller for a bread proofing c
 
 1. **DisplayManager**: Manages the OLED display using U8G2 library
 2. **TemperatureController**: Controls heating and cooling relays based on temperature readings
-3. **InputManager**: Handles rotary encoder, button input and owns the DS18B20 polling loop
+3. **InputManager**: Handles rotary encoder and button input
 4. **ScreensManager**: Manages controller transitions and the active controller
-5. **Storage** / **services::StorageAdapter**: Preferences-based NVS storage
-6. **DS18B20Manager**: Manages the DS18B20 temperature sensor
+5. **services::PreferencesStorage**: Preferences-based NVS storage
+6. **DS18B20Manager**: Temperature sensor polling, exposed through `ITemperatureSensor`
 7. **AppContext**: Dependency container passed to controllers and services
 8. **MenuActions / MenuItems**: Menu actions and the static menu tree
 9. **services::WebServerService**: read-only HTTP status page and WebSocket state stream
@@ -37,7 +37,7 @@ ProofingChamber2 is an ESP32-based temperature controller for a bread proofing c
   navigation; `IBaseView` implementations own drawing. Views are created once in
   `main.cpp` and reached through `AppContext`.
 - **Manager pattern**: Dedicated managers for display, input, screens, and temperature control
-- **Static utility class**: `Storage` provides static NVS helpers behind `IStorage`
+- **Interface/implementation split**: `IStorage` is implemented by `PreferencesStorage`
 - **Composition**: Objects are composed in `main.cpp`, published through a global
   `AppContext`, and passed to controllers by pointer
 
@@ -68,7 +68,7 @@ ProofingChamber2 is an ESP32-based temperature controller for a bread proofing c
 - Use `const uint8_t` for pin definitions in constructors
 - Prefer references (`&`) for object parameters to avoid copying
 - Use enum classes or enums within classes for type safety
-- Use static class methods for utility functions (see `Storage` class)
+- Use instance methods on injected services rather than introducing new static utility classes
 
 ### Memory Management
 
@@ -120,8 +120,9 @@ pio device monitor
 
 ### Testing
 
-- This is an embedded project without automated tests
-- Testing is done manually on hardware
+- Native unit tests live in `test/test_review` and run with `pio test -e native`
+- CI runs the ESP32 build and the native tests on every push/PR
+- Hardware behavior is still verified manually on the device
 - Verify functionality through serial debug output when DEBUG is enabled
 
 ## Screen Development
@@ -138,15 +139,14 @@ When creating new screens:
 
 ## Storage/Persistence
 
-- **Backend**: ESP32 NVS (Preferences) via the static `Storage` class
-- **Keys, not paths**: Use preference keys directly (e.g., `h_lower`, `h_upper`, `c_lower`, `c_upper`, `timezone`) — no path-to-key mapping
+- **Backend**: ESP32 NVS (Preferences) via `services::PreferencesStorage`
+- **Keys, not paths**: Use preference keys directly (e.g., `h_lower`, `h_upper`, `c_lower`, `c_upper`, `timezone`, `tz_name`) — no path-to-key mapping
 - **Constants**: Define keys and defaults in `src/StorageConstants.h` using `static constexpr` (e.g., `HOT_LOWER_LIMIT_KEY`, `HOT_LOWER_LIMIT_DEFAULT`)
-- **Interface & DI**: Access storage through `services::IStorage` for decoupling and testability; the concrete `services::StorageAdapter` forwards to `Storage`
+- **Interface & DI**: Access storage through `services::IStorage` for decoupling and testability; the concrete `services::PreferencesStorage` implements it
 - **Initialization**: Call `begin()` once at startup before any read/write
-- **Static Storage API**: `getInt(key, default)`, `setInt(key, value)`, `getFloat(key, default)`, `setFloat(key, value)`, `getCharArray(key, buffer, size, default)`, `setCharArray(key, value)`
 - **IStorage interface API**: `getInt(key, default)`, `setInt(key, value)`, `getFloat(key, default)`, `setFloat(key, value)`, `getCharArray(key, buffer, size, default)`, `setCharArray(key, value)`
 - **Defaults**: Always provide sensible defaults on reads; writes return `true/false` for success
-- **Failure mode**: There is no `NullStorage` implementation; `Storage` returns the
+- **Failure mode**: There is no `NullStorage` implementation; `PreferencesStorage` returns the
   supplied defaults while uninitialized. `TemperatureController` also falls back
   to `StorageConstants.h` defaults when no storage pointer is set.
 
@@ -154,9 +154,9 @@ Example usage:
 
 ```cpp
 // Initialization (main.cpp)
-services::StorageAdapter storageAdapter;
-storageAdapter.begin();
-appContext.storage = &storageAdapter;
+services::PreferencesStorage preferencesStorage;
+preferencesStorage.begin();
+appContext.storage = &preferencesStorage;
 
 // Reading values
 int hotLower = appContext.storage->getInt(storage::keys::HOT_LOWER_LIMIT_KEY, storage::defaults::HOT_LOWER_LIMIT_DEFAULT);
@@ -168,9 +168,6 @@ bool ok = appContext.storage->setInt(storage::keys::HOT_UPPER_LIMIT_KEY, 32);
 // Reading timezone string via IStorage
 char tz[64];
 appContext.storage->getCharArray(storage::keys::TIMEZONE_KEY, tz, sizeof(tz), storage::defaults::TIMEZONE_DEFAULT);
-
-// Or, using static Storage directly
-Storage::getCharArray(storage::keys::TIMEZONE_KEY, tz, sizeof(tz), storage::defaults::TIMEZONE_DEFAULT);
 ```
 
 ## Display Guidelines
@@ -193,7 +190,7 @@ Storage::getCharArray(storage::keys::TIMEZONE_KEY, tz, sizeof(tz), storage::defa
 ## Common Pitfalls
 
 - Don't forget to call `begin()` on managers during setup
-- Always initialize Storage before using it
+- Always initialize `PreferencesStorage` before using it
 - Remember that ESP32-C3 has limited GPIO pins - plan pin assignments carefully
 - Be careful with blocking operations in loop() - keep it responsive
 - WiFiManager may block during configuration - handle appropriately

@@ -24,7 +24,8 @@ void test_simple_time_wraps_hours_and_minutes() {
 void test_simple_time_comparison() {
     TEST_ASSERT_TRUE(SimpleTime(0, 1, 0) < SimpleTime(0, 2, 0));
     TEST_ASSERT_TRUE(SimpleTime(1, 0, 0) > SimpleTime(0, 23, 59));
-    TEST_ASSERT_TRUE(SimpleTime(0, 5, 5) == SimpleTime(0, 5, 5));}
+    TEST_ASSERT_TRUE(SimpleTime(0, 5, 5) == SimpleTime(0, 5, 5));
+}
 
 void test_temperature_limits_are_clamped_and_ordered() {
     TEST_ASSERT_TRUE(temperature::isValidLimitPair(20, 30));
@@ -33,11 +34,13 @@ void test_temperature_limits_are_clamped_and_ordered() {
 
     const auto target = temperature::heatingLowerTarget();
     TEST_ASSERT_EQUAL_INT(29, temperature::clampLimitWithPartner(40, target, 30));
-    TEST_ASSERT_EQUAL_INT(temperature::MIN_LIMIT, temperature::clampLimitWithPartner(-100, target, 30));
+    TEST_ASSERT_EQUAL_INT(temperature::MIN_LIMIT,
+                          temperature::clampLimitWithPartner(-100, target, 30));
 
     const auto upper = temperature::heatingUpperTarget();
     TEST_ASSERT_EQUAL_INT(21, temperature::clampLimitWithPartner(20, upper, 20));
-    TEST_ASSERT_EQUAL_INT(temperature::MAX_LIMIT, temperature::clampLimitWithPartner(1000, upper, 20));
+    TEST_ASSERT_EQUAL_INT(temperature::MAX_LIMIT,
+                          temperature::clampLimitWithPartner(1000, upper, 20));
 }
 
 void test_web_state_json_contains_all_fields() {
@@ -70,7 +73,8 @@ void test_timezone_data_is_generated() {
     TEST_ASSERT_TRUE(timezones::DEFAULT_TIMEZONE_INDEX < timezones::TIMEZONE_COUNT);
     TEST_ASSERT_NOT_NULL(timezones::getContinentName(0));
 
-    const timezones::Timezone& defaultZone = timezones::TIMEZONES[timezones::DEFAULT_TIMEZONE_INDEX];
+    const timezones::Timezone& defaultZone =
+        timezones::TIMEZONES[timezones::DEFAULT_TIMEZONE_INDEX];
     TEST_ASSERT_EQUAL_STRING("Europe", defaultZone.continent);
     TEST_ASSERT_EQUAL_STRING("Paris", defaultZone.name);
     TEST_ASSERT_TRUE(defaultZone.posixString[0] != '\0');

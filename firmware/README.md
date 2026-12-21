@@ -98,6 +98,7 @@ Preference Keys:
   - c_lower
   - c_upper
   - timezone
+  - tz_name
 ```
 
 Default values:
@@ -191,5 +192,17 @@ Hardware (ESP32 Peripherals)
 - `ProofingController` - Heating mode logic
 - `CoolingController` - Cooling mode logic
 - `TemperatureController` - Relay control & hysteresis
-- `StorageAdapter` - Persistent settings
+- `services::PreferencesStorage` - Persistent settings (`IStorage` implementation)
 - `NetworkService` - WiFi & NTP
+- `DS18B20Manager` - Temperature sensor polling (`ITemperatureSensor`)
+
+### Testing
+
+- `pio run -e esp32` builds the firmware
+- `pio test -e native` runs the host-side unit tests in `test/test_review`
+- CI runs both on every push and pull request
+- Hardware behavior is verified manually on the device; keep the serial monitor
+  open with `pio device monitor` when testing relays, the encoder and the OLED.
+
+The PlatformIO platform is pinned to `espressif32@6.12.0` (Arduino core 2.0.17).
+The timezone header is generated from the `posix_tz_db` submodule at build time.
