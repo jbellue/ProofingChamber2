@@ -8,19 +8,23 @@
 
 CoolingController::CoolingController(AppContext* ctx)
     : BaseController(ctx), _view(nullptr), _temperatureController(nullptr),
-    _proofingController(nullptr), _menuScreen(nullptr) {}
+      _endTime(0), _lastUpdateTime(0), _lastGraphUpdate(0),
+      _onCancelButton(true), _timeCalculator(nullptr),
+      _proofingController(nullptr), _menuScreen(nullptr) {}
 
 void CoolingController::beginImpl() {
     initializeInputManager();
     
     AppContext* ctx = getContext();
-    if (ctx) {
-        if (!_temperatureController) _temperatureController = ctx->tempController;
-        if (!_view) _view = ctx->coolingView;
+    if (!ctx || !ctx->tempController || !ctx->coolingView || !ctx->input) {
+        DEBUG_PRINTLN("CoolingController: missing dependency");
+        return;
     }
+    if (!_temperatureController) _temperatureController = ctx->tempController;
+    if (!_view) _view = ctx->coolingView;
     
     getInputManager()->slowTemperaturePolling(false);
-    // Only use timeCalculator if _endTime is not already set (from web API)
+    // Only use the time calculator if _endTime has not already been set.
     if (_endTime == 0) {
         _endTime = _timeCalculator ? _timeCalculator() : 0;
     }
@@ -34,6 +38,9 @@ void CoolingController::beginImpl() {
 
 bool CoolingController::update(bool shouldRedraw) {
     IInputManager* inputManager = getInputManager();
+    if (!inputManager || !_view || !_temperatureController) {
+        return false;
+    }
     struct tm tm_now;
     getLocalTime(&tm_now);
     const time_t now = mktime(&tm_now);
@@ -49,7 +56,7 @@ bool CoolingController::update(bool shouldRedraw) {
         
         // Notify web that cooling has stopped
         AppContext* ctx = getContext();
-        if (ctx->webServerService) {
+        if (ctx && ctx->webServerService) {
             ctx->webServerService->notifyStateChange();
         }
         
@@ -104,73 +111,4 @@ void CoolingController::prepare(TimeCalculatorCallback callback, BaseController*
     _timeCalculator = callback;
     _proofingController = proofingController;
     _menuScreen = menuScreen;
-}
-
-void CoolingController::startCooling(time_t endTime) {
-    AppContext* ctx = getContext();
-    if (!ctx || !ctx->tempController) return;
-    
-    _temperatureController = ctx->tempController;
-    _endTime = endTime;
-    _lastUpdateTime = 0;
-    _lastGraphUpdate = 0;
-    
-    _temperatureController->setMode(ITemperatureController::COOLING);
-    _temperatureGraph.configure(30, 15, -5.0, 60.0, true);
-    
-    DEBUG_PRINTLN("[CoolingController] Started cooling from web API");
-    
-    // Navigate display to show cooling screen
-    if (ctx->screens) {
-        ctx->screens->setActiveScreen(this);
-        begin(); // Initialize the screen - calls beginImpl() which calls _view->start()
-        // Small delay to ensure view is fully initialized
-        delay(10);
-        // Update dynamic content (temperature, time, icons) and send to display
-        // Note: beginImpl() already drew the static parts (title, buttons, graph)
-        if (ctx->display) {
-            update(true); // Force update of dynamic content
-            ctx->display->sendBuffer();
-        }
-    }
-    
-    // Notify web view of state change (web is a VIEW)
-    if (ctx->webServerService) {
-        ctx->webServerService->notifyStateChange();
-    }
-}
-
-void CoolingController::startCoolingWithDelay(int hours) {
-    struct tm now;
-    getLocalTime(&now);
-    time_t currentTime = mktime(&now);
-    time_t endTime = currentTime + (hours * 3600);
-    startCooling(endTime);
-}
-
-void CoolingController::stopCooling() {
-    AppContext* ctx = getContext();
-    if (_temperatureController) {
-        _temperatureController->setMode(ITemperatureController::OFF);
-    }
-    _endTime = 0;
-    
-    DEBUG_PRINTLN("[CoolingController] Stopped cooling from web API");
-    
-    // Navigate back to menu
-    if (ctx && ctx->screens && ctx->menu) {
-        ctx->screens->setActiveScreen(ctx->menu);
-        ctx->menu->begin(); // Initialize menu to prevent blank screen
-        // Force display refresh
-        if (ctx->display) {
-            ctx->display->clearBuffer();
-            ctx->menu->update(true); // Force redraw
-            ctx->display->sendBuffer();
-        }
-    }
-    
-    // Notify web view of state change (web is a VIEW)
-    if (ctx->webServerService) {
-        ctx->webServerService->notifyStateChange();
-    }
 }

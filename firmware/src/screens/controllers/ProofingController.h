@@ -21,16 +21,14 @@ public:
     time_t getStartTime() const { return _startTime; }
     bool isActive() const { return _startTime != 0; }
     
-    // Direct API methods for web interface
+    // Used when the cooling timer expires and proofing should begin.
     void startProofing();
-    void stopProofing();
 
 private:
     ProofingView* _view;
     time_t _startTime;
     time_t _lastTemperatureUpdate;
     time_t _lastGraphUpdate;
-    time_t _previousDiffSeconds;
     Graph _temperatureGraph;
     ITemperatureController* _temperatureController;
 };

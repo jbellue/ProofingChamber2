@@ -110,8 +110,6 @@ void setup() {
     gpio_hold_dis(COOLING_RELAY_PIN);
     if (!storageAdapter.begin()) {
         DEBUG_PRINTLN("Storage initialization failed - using safe defaults");
-        // Set safe default temperatures (moderate room temperature range)
-        temperatureController.setDefaultLimits(23, 27);
     }
     displayManager.begin();
     inputManager.begin();
@@ -170,8 +168,7 @@ void setup() {
     static Menu menuInstance(&appContext, menuActions);
     menu = &menuInstance;
     
-    // Add menu and menuActions to AppContext for web access
-    appContext.menuActions = menuActions;
+    // Add menu to AppContext for screen navigation
     appContext.menu = menu;
     
     // Initialize dynamic timezone menus

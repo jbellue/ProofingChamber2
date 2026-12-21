@@ -1,4 +1,5 @@
 #include "ProofingController.h"
+#include <ctime>
 #include "../../DebugUtils.h"
 #include "../../icons.h"
 #include "../views/ProofingView.h"
@@ -9,7 +10,7 @@
 
 ProofingController::ProofingController(AppContext* ctx)
     : BaseController(ctx), _view(nullptr), _startTime(0),
-      _lastTemperatureUpdate(0), _lastGraphUpdate(0), _previousDiffSeconds(0),
+      _lastTemperatureUpdate(0), _lastGraphUpdate(0),
       _temperatureController(nullptr)
 {}
 
@@ -17,10 +18,14 @@ void ProofingController::beginImpl() {
     initializeInputManager();
     
     AppContext* ctx = getContext();
+    if (!ctx || !ctx->tempController || !ctx->proofingView || !ctx->input) {
+        DEBUG_PRINTLN("ProofingController: missing dependency");
+        return;
+    }
     _temperatureController = ctx->tempController;
     _view = ctx->proofingView;
     
-    // Only set start time if not already set (from web API)
+    // Only set start time if not already set (e.g. by startProofing()).
     if (_startTime == 0) {
         struct tm startTime;
         getLocalTime(&startTime);
@@ -28,9 +33,8 @@ void ProofingController::beginImpl() {
     }
     
     getInputManager()->slowTemperaturePolling(false);
-    _previousDiffSeconds = -60; // Force a redraw on the first update
 
-    // Only set heating mode if not already set (from web API)
+    // Only set heating mode if not already set (e.g. by startProofing()).
     if (_temperatureController->getMode() != ITemperatureController::HEATING) {
         _temperatureController->setMode(ITemperatureController::HEATING);
     }
@@ -41,6 +45,9 @@ void ProofingController::beginImpl() {
 
 bool ProofingController::update(bool shouldRedraw) {
     IInputManager* inputManager = getInputManager();
+    if (!inputManager || !_view || !_temperatureController) {
+        return false;
+    }
     if (inputManager->isButtonPressed()) {
         inputManager->slowTemperaturePolling(true);
         _temperatureController->setMode(ITemperatureController::OFF);
@@ -91,16 +98,14 @@ void ProofingController::startProofing() {
     
     _temperatureController = ctx->tempController;
     
-    struct tm startTime;
-    getLocalTime(&startTime);
-    _startTime = mktime(&startTime);
+    _startTime = time(nullptr);
     _lastTemperatureUpdate = 0;
     _lastGraphUpdate = 0;
     
     _temperatureController->setMode(ITemperatureController::HEATING);
     _temperatureGraph.configure(30, 15, -5.0, 60.0, true);
     
-    DEBUG_PRINTLN("[ProofingController] Started proofing from web API");
+    DEBUG_PRINTLN("[ProofingController] Started proofing");
     
     // Navigate display to show proofing screen
     if (ctx->screens) {
@@ -117,34 +122,7 @@ void ProofingController::startProofing() {
     }
     
     // Notify web view of state change (web is a VIEW)
-    if (ctx->webServerService) {
-        ctx->webServerService->notifyStateChange();
-    }
-}
-
-void ProofingController::stopProofing() {
-    AppContext* ctx = getContext();
-    if (_temperatureController) {
-        _temperatureController->setMode(ITemperatureController::OFF);
-    }
-    _startTime = 0;
-    
-    DEBUG_PRINTLN("[ProofingController] Stopped proofing from web API");
-    
-    // Navigate back to menu
-    if (ctx && ctx->screens && ctx->menu) {
-        ctx->screens->setActiveScreen(ctx->menu);
-        ctx->menu->begin(); // Initialize menu to prevent blank screen
-        // Force display refresh
-        if (ctx->display) {
-            ctx->display->clearBuffer();
-            ctx->menu->update(true); // Force redraw
-            ctx->display->sendBuffer();
-        }
-    }
-    
-    // Notify web view of state change (web is a VIEW)
-    if (ctx->webServerService) {
+    if (ctx && ctx->webServerService) {
         ctx->webServerService->notifyStateChange();
     }
 }

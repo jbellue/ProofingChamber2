@@ -27,8 +27,7 @@ private:
     gpio_num_t _encoderClk;
     gpio_num_t _encoderDt;
     volatile bool _buttonIrq;
-    int _lastButtonState;
-    int _lastRawButtonReading;
+    volatile int _lastRawButtonReading;
     int _buttonState;
     bool _initialized;
     unsigned long _lastDebounceTime;

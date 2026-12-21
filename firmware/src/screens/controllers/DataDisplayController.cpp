@@ -9,6 +9,10 @@ void DataDisplayController::beginImpl() {
     initializeInputManager();
 
     AppContext* ctx = getContext();
+    if (!ctx || !ctx->dataDisplayView || !ctx->input) {
+        DEBUG_PRINTLN("DataDisplayController: missing view");
+        return;
+    }
     _view = ctx->dataDisplayView;
     _view->start();
     char buffer[50] = {0};
@@ -23,6 +27,9 @@ void DataDisplayController::beginImpl() {
 
 bool DataDisplayController::update(bool forceRedraw) {
     IInputManager* input = getInputManager();
+    if (!input || !_view) {
+        return false;
+    }
 
     // Return to previous screen on button press
     if (input->isButtonPressed()) {
@@ -37,8 +44,6 @@ bool DataDisplayController::update(bool forceRedraw) {
         _lastUpdateTime = now;
         forceRedraw |= _view->drawTemperature(currentTemp);
         forceRedraw |= _view->drawTime(tm_now);
-
-        services::IStorage* storage = getContext()->storage;
     }
     if (forceRedraw) {
         _view->sendBuffer();

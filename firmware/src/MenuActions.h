@@ -57,8 +57,10 @@ private:
     DataDisplayController* _dataDisplayController;
     ConfirmTimezoneController* _confirmTimezoneController;
     
-    // Helper function to save timezone
-    void saveTimezone(const char* posixString);
+    // Navigation helpers
+    BaseController* currentMenuScreen() const;
+    void navigateTo(BaseController* target);
+    void prepareValueAdjust(const char* title, const char* key);
 };
 
 #endif

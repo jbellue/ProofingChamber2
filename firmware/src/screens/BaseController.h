@@ -21,10 +21,7 @@ public:
     virtual ~BaseController() = default;
 
     // Initialize the screen
-    template <typename... Args>
-    void begin(Args&&... args) {
-        beginImpl(std::forward<Args>(args)...);
-    }
+    void begin() { beginImpl(); }
 
     // Update the screen (e.g., handle input, redraw)
     virtual bool update(bool forceRedraw) = 0;
@@ -40,11 +37,6 @@ public:
 
 protected:
     virtual void beginImpl() = 0;
-
-    template <typename T, typename... Args>
-    void beginImpl(T&& first, Args&&... rest) {
-        beginImpl(std::forward<T>(first), std::forward<Args>(rest)...);
-    }
 
     /**
      * @brief Initialize input manager and reset encoder.

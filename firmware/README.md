@@ -7,14 +7,14 @@ A smart temperature-controlled proofing chamber controller, built with ESP32-C3 
 ### Physical Interface
 - **Display**: SH1106 128x64 OLED (I2C interface)
 - **Input**: Rotary encoder with push-button switch for menu navigation
-- **LEDs**: Visual indicators for heating (GPIO 6) and cooling (GPIO 5) modes
+- **LEDs**: Visual indicators for heating (GPIO 10) and cooling (GPIO 21) modes
 
 ### Web Interface
-- **Access**: Browser-based control panel accessible on local network
-- **Features**: Live temperature monitoring, mode control, settings adjustment
+- **Access**: Browser-based status page accessible on local network
+- **Features**: Live temperature, mode, screen and timer display (read-only)
 - **Documentation**: See [WEB_INTERFACE.md](WEB_INTERFACE.md)
 
-Both interfaces work concurrently and share the same device state.
+The web page only observes the device; all controls remain on the physical interface.
 
 ## Hardware
 
@@ -25,24 +25,26 @@ Both interfaces work concurrently and share the same device state.
 - **Temperature Sensor**: DS18B20 (1-Wire protocol)
 - **Rotary Encoder**: With push-button switch for menu navigation
 - **Relays**: 
-  - Heating relay (GPIO 2)
-  - Cooling relay (GPIO 1)
+  - Heating relay (GPIO 1)
+  - Cooling relay (GPIO 2)
 - **LEDs**:
-  - Proofing LED (GPIO 6) - indicates heating mode
-  - Cooling LED (GPIO 5) - indicates cooling mode
+  - Proofing LED (GPIO 10) - indicates heating mode
+  - Cooling LED (GPIO 21) - indicates cooling mode
 
 ### Wiring Diagram
 
+Pins below match the definitions at the top of `src/main.cpp`.
+
 ```
 ESP32-C3
-├── GPIO 0  → DS18B20 (1-Wire)
-├── GPIO 1  → Cooling Relay
-├── GPIO 2  → Heating Relay
-├── GPIO 3  → Rotary Encoder CLK
-├── GPIO 4  → Rotary Encoder DT
-├── GPIO 5  → Cooling LED (cathode to GND)
-├── GPIO 6  → Proofing LED (cathode to GND)
-├── GPIO 10 → Rotary Encoder SW
+├── GPIO 20 → DS18B20 (1-Wire)
+├── GPIO 1  → Heating Relay
+├── GPIO 2  → Cooling Relay
+├── GPIO 6  → Rotary Encoder CLK
+├── GPIO 7  → Rotary Encoder DT
+├── GPIO 5  → Rotary Encoder SW
+├── GPIO 10 → Proofing LED (cathode to GND)
+├── GPIO 21 → Cooling LED (cathode to GND)
 ├── SDA (GPIO 8)  → SH1106 OLED SDA
 ├── SCL (GPIO 9)  → SH1106 OLED SCL
 └── GND → All grounds connected
@@ -99,7 +101,7 @@ Preference Keys:
 ```
 
 Default values:
-- **Heating**: Range 28-35°C
+- **Heating**: Range 23-32°C
 - **Cooling**: Range 2-7°C
 
 ### Network Features
@@ -107,11 +109,9 @@ Default values:
 - WiFi Manager for easy WiFi configuration
 - NTP time synchronization (configurable timezone)
 - WiFi reset option available in advanced settings
-- **Web Interface**: Browser-based control panel on port 80
-  - Real-time temperature monitoring
-  - Remote mode switching (heating/cooling/off)
-  - Temperature settings adjustment
-  - Works concurrently with physical interface
+- **Web Interface**: Read-only status page on port 80
+  - Real-time temperature, mode, screen and timer display
+  - Does not change device state
   - See [WEB_INTERFACE.md](WEB_INTERFACE.md) for details
 
 ## Installation & Setup

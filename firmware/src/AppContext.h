@@ -19,7 +19,6 @@ class ConfirmTimezoneView;
 class PowerOffView;
 class ProofingController;
 class CoolingController;
-class MenuActions;
 class Menu;
 namespace services { struct INetworkService; struct IStorage; struct IWebServerService; }
 
@@ -59,7 +58,6 @@ struct AppContext {
     ProofingController* proofingController = nullptr;
     CoolingController* coolingController = nullptr;
     
-    // Menu and actions
-    MenuActions* menuActions = nullptr;
+    // Menu
     Menu* menu = nullptr;
 };

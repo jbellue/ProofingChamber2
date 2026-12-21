@@ -7,16 +7,16 @@ void AdjustTimeView::drawTime(const SimpleTime& time, uint8_t valueY) {
     const uint8_t timeWidth = _display->getStrWidth("00:00");
     const uint8_t timeX = (_display->getDisplayWidth() - timeWidth) / 2;
     const uint8_t timeY = valueY + 2;
-    const uint8_t clearWidth = _display->getWidth();
+    const uint8_t clearWidth = _display->getDisplayWidth();
     const uint8_t clearHeight = _display->getAscent();
     _display->setDrawColor(0);
     _display->drawBox(timeX, timeY - _display->getAscent(), clearWidth, clearHeight);
     _display->setDrawColor(1);
-    _display->drawStr(timeX, timeY, timeBuffer);
+    _display->drawUTF8(timeX, timeY, timeBuffer);
     if(time.days > 0) {
         _display->setFont(u8g2_font_ncenB12_tr);
         sprintf(timeBuffer, "+%dj", time.days);
-        _display->drawStr(timeX + timeWidth + 2, timeY - 4, timeBuffer);
+        _display->drawUTF8(timeX + timeWidth + 2, timeY - 4, timeBuffer);
     }
 }
 

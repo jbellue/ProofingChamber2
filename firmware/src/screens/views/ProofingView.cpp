@@ -48,7 +48,7 @@ bool ProofingView::drawTemperature(const float currentTemp) {
         return false; // No significant change, skip redraw
     }
     _lastTempDrawn = currentTemp;
-    char tempBuffer[7] = {'\0'};
+    char tempBuffer[16] = {'\0'};
     snprintf(tempBuffer, sizeof(tempBuffer), "%.1f°", currentTemp);
 
     setFont(u8g2_font_t0_11_tf);
@@ -87,7 +87,7 @@ bool ProofingView::drawIcons(OptionalBool iconState) {
 
 void ProofingView::drawGraph(Graph& graph) {
     _display->setDrawColor(1);
-    graph.draw(_display->getDisplay(), _display->getWidth() - 30, 48);
+    graph.draw(_display->getDisplay(), _display->getDisplayWidth() - 30, 48);
 }
 
 void ProofingView::reset() {

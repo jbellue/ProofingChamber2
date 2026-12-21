@@ -4,10 +4,12 @@
 #include <driver/gpio.h>
 
 InputManager::InputManager(const gpio_num_t clkPin, gpio_num_t dtPin, gpio_num_t swPin, gpio_num_t ds18b20Pin) :
-        _encoder(clkPin, dtPin, RotaryEncoder::LatchMode::FOUR3), _encoderClk(clkPin),
-        _encoderDt(dtPin), _encoderSWPin(swPin), _buttonPressed(false),
-        _lastButtonState(1), _buttonState(1), _lastDebounceTime(0), _ds18b20Manager(ds18b20Pin),
-        _initialized(false), _lastEncoderPosition(0), _pendingSteps(0), _buttonIrq(false), _lastRawButtonReading(1)
+        _encoder(clkPin, dtPin, RotaryEncoder::LatchMode::FOUR3),
+        _ds18b20Manager(ds18b20Pin), _encoderSWPin(swPin),
+        _encoderClk(clkPin), _encoderDt(dtPin),
+        _buttonIrq(false), _lastRawButtonReading(1), _buttonState(1),
+        _initialized(false), _lastDebounceTime(0), _lastEncoderPosition(0),
+        _pendingSteps(0), _buttonPressed(false)
 {
     _encoder.setPosition(0);
 }
@@ -69,7 +71,6 @@ void InputManager::update() {
                 _buttonPressed = true;
             }
         }
-        _lastButtonState = _lastRawButtonReading;
     }
 
     _ds18b20Manager.update();

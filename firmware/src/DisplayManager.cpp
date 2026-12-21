@@ -6,23 +6,12 @@ void DisplayManager::begin() {
     _display.begin();
 }
 
-void DisplayManager::update() {
-    _display.firstPage();
-    do {
-        // Draw the current page
-    } while (_display.nextPage());
-}
-
 void DisplayManager::clear() {
     _display.clear();
 }
 
 void DisplayManager::clearBuffer() {
     _display.clearBuffer();
-}
-
-void DisplayManager::drawStr(uint8_t x, uint8_t y, const char* str) {
-    _display.drawUTF8(x, y, str);
 }
 
 void DisplayManager::drawBox(uint8_t x, uint8_t y, uint8_t w, uint8_t h) {
@@ -47,10 +36,6 @@ uint8_t DisplayManager::getStrWidth(const char* str) {
 
 uint8_t DisplayManager::getUTF8Width(const char* str) {
     return _display.getUTF8Width(str);
-}
-
-uint8_t DisplayManager::getWidth() {
-    return _display.getWidth();
 }
 
 uint8_t DisplayManager::getAscent() {

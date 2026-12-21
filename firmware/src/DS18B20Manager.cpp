@@ -6,8 +6,8 @@
 
 DS18B20Manager::DS18B20Manager(const gpio_num_t oneWirePin):
         _oneWire(oneWirePin), _sensors(&_oneWire), _lastTemperature(0.0),
-        _currentResolution(9), _currentState(State::STOPPED),
-        _lastErrorTime(0), _errorRetryCount(0), _slowPolling(true) { }
+        _currentResolution(9), _currentState(State::STOPPED), _lastUpdateTime(0),
+        _slowPolling(true), _lastErrorTime(0), _errorRetryCount(0) { }
 
 void DS18B20Manager::begin() {
     _sensors.begin();
@@ -96,10 +96,14 @@ void DS18B20Manager::handleState() {
                     }
                 }
             }
+            break;
         }
 
         case State::STOPPED:
             // Do nothing while stopped
+            break;
+
+        default:
             break;
     }
 }

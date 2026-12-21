@@ -40,7 +40,7 @@ bool CoolingView::drawTemperature(const float currentTemp) {
         return false; // No significant change, skip redraw
     }
     _lastTemperature = currentTemp;
-    char tempBuffer[7] = {'\0'};
+    char tempBuffer[16] = {'\0'};
     snprintf(tempBuffer, sizeof(tempBuffer), "%.1f°", currentTemp);
     _display->setFont(u8g2_font_t0_11_tf);
     const uint8_t tempWidth = _display->getUTF8Width("99.9°");
@@ -76,7 +76,7 @@ bool CoolingView::drawIcons(OptionalBool iconState) {
 
 void CoolingView::drawGraph(Graph& graph) {
     _display->setDrawColor(1);
-    graph.draw(_display->getDisplay(), _display->getWidth() - GRAPH_POSITION_FROM_LEFT, 34);
+    graph.draw(_display->getDisplay(), _display->getDisplayWidth() - GRAPH_POSITION_FROM_LEFT, 34);
 }
 
 void CoolingView::formatTimeString(char* buffer, const size_t bufferSize, const int remainingSeconds) {

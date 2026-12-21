@@ -79,6 +79,7 @@ private:
     void drawMenu();
     uint8_t getCurrentMenuSize() const;
     bool handleMenuSelection();
+    void resetScrollToSelection();
 
     void drawScrollbar();
 };

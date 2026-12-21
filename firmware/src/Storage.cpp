@@ -2,6 +2,8 @@
 #include "Storage.h"
 #include "StorageConstants.h"
 
+#include <cstring>
+
 bool Storage::_initialized = false;
 static Preferences preferences;
 
@@ -49,6 +51,9 @@ float Storage::getFloat(const char* path, const float defaultValue) {
 }
 
 bool Storage::getCharArray(const char* path, char* buffer, const size_t bufferSize, const char* defaultValue) {
+    if (!buffer || bufferSize == 0) {
+        return false;
+    }
     if (!_initialized) {
         DEBUG_PRINTLN("Storage not initialized");
         strncpy(buffer, defaultValue, bufferSize - 1);

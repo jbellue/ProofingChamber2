@@ -1,5 +1,6 @@
 #include "SimpleTime.h"
 #include "MenuActions.h"
+#include "MenuItems.h"
 #include "DebugUtils.h"
 #include "screens/controllers/AdjustTimeController.h"
 #include "screens/Menu.h"
@@ -12,32 +13,52 @@ SimpleTime MenuActions::s_proofInTime(0, 0, 0);
 SimpleTime MenuActions::s_proofAtTime(0, 0, 0);
 
 MenuActions::MenuActions(AppContext* ctx, AdjustValueController* adjustValueController, 
-        AdjustTimeController* adjustTimeController, ProofingController* ProofingController, CoolingController* coolingController,
+        AdjustTimeController* adjustTimeController, ProofingController* proofingController, CoolingController* coolingController,
         WiFiResetController* wifiResetController, RebootController* rebootController, DataDisplayController* dataDisplayController, ConfirmTimezoneController* confirmTimezoneController, PowerOffController* powerOffController) :
     _ctx(ctx),
-    _rebootController(rebootController),
-    _powerOffController(powerOffController),
-    _adjustValueController(adjustValueController),
     _adjustTimeController(adjustTimeController),
-    _proofingController(ProofingController),
+    _adjustValueController(adjustValueController),
+    _proofingController(proofingController),
     _coolingController(coolingController),
     _wifiResetController(wifiResetController),
+    _rebootController(rebootController),
+    _powerOffController(powerOffController),
     _dataDisplayController(dataDisplayController),
     _confirmTimezoneController(confirmTimezoneController)
 {}
 
+BaseController* MenuActions::currentMenuScreen() const {
+    if (!_ctx || !_ctx->screens) {
+        return nullptr;
+    }
+    return _ctx->screens->getActiveScreen();
+}
+
+void MenuActions::navigateTo(BaseController* target) {
+    BaseController* menu = currentMenuScreen();
+    if (!menu || !target) {
+        return;
+    }
+    menu->setNextScreen(target);
+    target->setNextScreen(menu);
+}
+
+void MenuActions::prepareValueAdjust(const char* title, const char* key) {
+    if (!_adjustValueController) {
+        return;
+    }
+    _adjustValueController->prepare(title, key);
+    navigateTo(_adjustValueController);
+}
+
 void MenuActions::proofNowAction() {
-    if (!_ctx || !_ctx->screens || !_proofingController) return;
-    BaseController* menu = _ctx->screens->getActiveScreen();
-    if (!menu) return;
-    menu->setNextScreen(_proofingController);
-    _proofingController->setNextScreen(menu);
+    if (!_proofingController) return;
+    navigateTo(_proofingController);
 }
 
 void MenuActions::proofInAction() {
-    if (!_ctx || !_ctx->screens || !_adjustTimeController || !_coolingController) return;
-    BaseController* menu = _ctx->screens->getActiveScreen();
-    if (!menu) return;
+    BaseController* menu = currentMenuScreen();
+    if (!menu || !_adjustTimeController || !_coolingController) return;
     menu->setNextScreen(_adjustTimeController);
 
     // Prepare screens for deferred begin via ScreensManager
@@ -47,89 +68,57 @@ void MenuActions::proofInAction() {
 }
 
 void MenuActions::proofAtAction() {
-    if (!_ctx || !_ctx->screens || !_adjustTimeController || !_coolingController) return;
-    BaseController* menu = _ctx->screens->getActiveScreen();
-    if (!menu) return;
+    BaseController* menu = currentMenuScreen();
+    if (!menu || !_adjustTimeController || !_coolingController) return;
     menu->setNextScreen(_adjustTimeController);
-    struct tm timeinfo;
+
     SimpleTime startTime(0, 0, 0);
-    if (!getLocalTime(&timeinfo)) {
+    struct tm timeinfo = {};
+    if (getLocalTime(&timeinfo)) {
+        startTime.hours = timeinfo.tm_hour;
+        startTime.minutes = timeinfo.tm_min;
+    } else {
         DEBUG_PRINTLN("Failed to obtain time, defaulting to 0:00");
-        _adjustTimeController->prepare("Pousser \xC3\xA0...", _coolingController, menu, startTime, TimeMode::ProofAt);
     }
-    startTime.hours = timeinfo.tm_hour;
-    startTime.minutes = timeinfo.tm_min;
     
     _coolingController->prepare(&calculateProofAtEndTime, _proofingController, menu);
     _adjustTimeController->prepare("Pousser \xC3\xA0...", _coolingController, menu, startTime, TimeMode::ProofAt);
 }
 
 void MenuActions::adjustHotLowerLimit() {
-    if (!_ctx || !_ctx->screens || !_adjustValueController) return;
-    BaseController* menu = _ctx->screens->getActiveScreen();
-    if (!menu) return;
-    menu->setNextScreen(_adjustValueController);
-    _adjustValueController->setNextScreen(menu);
-    _adjustValueController->prepare("Limite basse\n" "de chauffe", storage::keys::HOT_LOWER_LIMIT_KEY);
+    prepareValueAdjust("Limite basse\n" "de chauffe", storage::keys::HOT_LOWER_LIMIT_KEY);
 }
 
 void MenuActions::adjustHotHigherLimit() {
-    if (!_ctx || !_ctx->screens || !_adjustValueController) return;
-    BaseController* menu = _ctx->screens->getActiveScreen();
-    if (!menu) return;
-    menu->setNextScreen(_adjustValueController);
-    _adjustValueController->setNextScreen(menu);
-    _adjustValueController->prepare("Limite haute\n" "de chauffe", storage::keys::HOT_UPPER_LIMIT_KEY);
+    prepareValueAdjust("Limite haute\n" "de chauffe", storage::keys::HOT_UPPER_LIMIT_KEY);
 }
 
 void MenuActions::adjustColdLowerLimit() {
-    if (!_ctx || !_ctx->screens || !_adjustValueController) return;
-    BaseController* menu = _ctx->screens->getActiveScreen();
-    if (!menu) return;
-    menu->setNextScreen(_adjustValueController);
-    _adjustValueController->setNextScreen(menu);
-    _adjustValueController->prepare("Limite basse\n" "de froid", storage::keys::COLD_LOWER_LIMIT_KEY);
+    prepareValueAdjust("Limite basse\n" "de froid", storage::keys::COLD_LOWER_LIMIT_KEY);
 }
 
 void MenuActions::adjustColdHigherLimit() {
-    if (!_ctx || !_ctx->screens || !_adjustValueController) return;
-    BaseController* menu = _ctx->screens->getActiveScreen();
-    if (!menu) return;
-    menu->setNextScreen(_adjustValueController);
-    _adjustValueController->setNextScreen(menu);
-    _adjustValueController->prepare("Limite haute\n" "de froid", storage::keys::COLD_UPPER_LIMIT_KEY);
+    prepareValueAdjust("Limite haute\n" "de froid", storage::keys::COLD_UPPER_LIMIT_KEY);
 }
 
 void MenuActions::resetWiFiAndReboot() {
-    if (!_ctx || !_ctx->screens || !_wifiResetController) return;
-    BaseController* menu = _ctx->screens->getActiveScreen();
-    if (!menu) return;
-    menu->setNextScreen(_wifiResetController);
-    _wifiResetController->setNextScreen(menu);
+    if (!_wifiResetController) return;
+    navigateTo(_wifiResetController);
 }
 
 void MenuActions::reboot() {
-    if (!_ctx || !_ctx->screens || !_rebootController) return;
-    BaseController* menu = _ctx->screens->getActiveScreen();
-    if (!menu) return;
-    menu->setNextScreen(_rebootController);
-    _rebootController->setNextScreen(menu);
+    if (!_rebootController) return;
+    navigateTo(_rebootController);
 }
 
 void MenuActions::powerOff() {
-    if (!_ctx || !_ctx->screens || !_powerOffController) return;
-    BaseController* menu = _ctx->screens->getActiveScreen();
-    if (!menu) return;
-    menu->setNextScreen(_powerOffController);
-    _powerOffController->setNextScreen(menu);
+    if (!_powerOffController) return;
+    navigateTo(_powerOffController);
 }
 
 void MenuActions::showDataDisplay() {
-    if (!_ctx || !_ctx->screens || !_dataDisplayController) return;
-    BaseController* menu = _ctx->screens->getActiveScreen();
-    if (!menu) return;
-    menu->setNextScreen(_dataDisplayController);
-    _dataDisplayController->setNextScreen(menu);
+    if (!_dataDisplayController) return;
+    navigateTo(_dataDisplayController);
 }
 
 // Static callback functions for time calculations
@@ -158,14 +147,6 @@ time_t MenuActions::calculateProofAtEndTime() {
     return mktime(&targetTime);
 }
 
-void MenuActions::saveTimezone(const char* posixString) {
-    if (!_ctx || !_ctx->storage) return;
-    _ctx->storage->setCharArray(storage::keys::TIMEZONE_KEY, posixString);
-    DEBUG_PRINT("Timezone saved: ");
-    DEBUG_PRINTLN(posixString);
-}
-
-// Generic timezone selection handler - uses Menu context to determine which timezone was selected
 void MenuActions::selectTimezoneByData() {
     if (!_menu) {
         DEBUG_PRINTLN("Menu context not set");
@@ -182,8 +163,6 @@ void MenuActions::selectTimezoneByData() {
     }
     
     // Find which continent menu we're in by matching the pointer
-    extern Menu::MenuItem* timezoneMenu;
-    
     int continentIndex = -1;
     int continentCount = timezones::getContinentCount();
     
@@ -219,12 +198,5 @@ void MenuActions::selectTimezoneByData() {
     }
     
     _confirmTimezoneController->setTimezoneInfo(continentName, tz->name, tz->posixString);
-    
-    BaseController* currentScreen = _ctx->screens->getActiveScreen();
-    if (currentScreen) {
-        DEBUG_PRINTLN("Navigating to ConfirmTimezoneController");
-        currentScreen->setNextScreen(_confirmTimezoneController);
-        _confirmTimezoneController->setNextScreen(currentScreen);
-        // No forced transition; let ScreensManager switch after action returns
-    }
+    navigateTo(_confirmTimezoneController);
 }

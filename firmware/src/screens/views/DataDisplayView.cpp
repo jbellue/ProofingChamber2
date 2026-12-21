@@ -46,7 +46,7 @@ bool DataDisplayView::drawTemperature(float temperatureC) {
         return false; // No significant change, skip redraw
     }
     _lastTemperature = temperatureC;
-    char tempBuffer[7] = {'\0'};
+    char tempBuffer[16] = {'\0'};
     snprintf(tempBuffer, sizeof(tempBuffer), "%.1f°C", temperatureC);
     _display->setFont(u8g2_font_t0_11_tf);
     const uint8_t tempWidth = _display->getUTF8Width("99.9°C");

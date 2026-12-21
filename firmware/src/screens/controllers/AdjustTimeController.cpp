@@ -4,7 +4,9 @@
 #include "../../MenuActions.h"
 
 AdjustTimeController::AdjustTimeController(AppContext* ctx)
-    : BaseController(ctx), _view(nullptr), _selectedItem(SelectedItem::Hours), _titleHeight(0), _coolingController(nullptr), _menuScreen(nullptr) {}
+    : BaseController(ctx), _selectedItem(SelectedItem::Hours), _title(nullptr),
+      _timeMode(TimeMode::ProofIn), _startingTime(), _currentTime(),
+      _titleHeight(0), _view(nullptr), _coolingController(nullptr), _menuScreen(nullptr) {}
 
 
 void AdjustTimeController::prepare(const char* title, CoolingController* coolingController, BaseController* menuScreen, const SimpleTime& startTime, TimeMode mode) {
@@ -23,6 +25,10 @@ void AdjustTimeController::beginImpl() {
     AppContext* ctx = getContext();
     if (ctx) {
         _view = ctx->adjustTimeView;
+    }
+    if (!_view || !_title) {
+        DEBUG_PRINTLN("AdjustTimeController: missing view or title");
+        return;
     }
     _selectedItem = SelectedItem::Hours;
 
@@ -79,6 +85,9 @@ bool AdjustTimeController::handleEncoderInput(IInputManager::EncoderDirection di
 }
 bool AdjustTimeController::update(bool shouldRedraw) {
     IInputManager* inputManager = getInputManager();
+    if (!inputManager || !_view) {
+        return false;
+    }
     shouldRedraw |= handleEncoderInput(inputManager->getEncoderDirection());
     if (inputManager->isButtonPressed()) {
         switch (_selectedItem)
@@ -110,12 +119,4 @@ bool AdjustTimeController::update(bool shouldRedraw) {
         _view->sendBuffer();
     }
     return true;
-}
-
-struct tm AdjustTimeController::getTime() const {
-    struct tm timeinfo;
-    timeinfo.tm_hour = _currentTime.hours;
-    timeinfo.tm_min = _currentTime.minutes;
-    timeinfo.tm_mday = _currentTime.days;
-    return timeinfo;
 }

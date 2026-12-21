@@ -6,8 +6,6 @@
 #include "StorageConstants.h"
 #include <cstring>
 
-// MenuActions instance will be set at runtime; we use a pointer
-extern MenuActions* menuActions;
 // Define the exported pointer for the dynamically allocated timezone menu
 Menu::MenuItem* timezoneMenu = nullptr;
 
@@ -17,6 +15,9 @@ namespace {
     static Menu::MenuItem** timezoneSubmenus = nullptr;
     static Menu::MenuItem* timezoneMenuAllocated = nullptr;
     static bool timezoneMenusInitialized = false;
+
+    // Position of "Fuseau horaire" inside moreSettingsMenu.
+    constexpr uint8_t TIMEZONE_MENU_ITEM_INDEX = 2;
     
     // Helper function to find the current timezone based on saved posix string
     // Returns the global timezone index
@@ -155,15 +156,14 @@ void initializeAllMenus(AppContext* ctx) {
     timezoneMenu = timezoneMenuAllocated;
 
     // Ensure the "Fuseau horaire" item points to the initialized timezone menu
-    // Item index 2 in moreSettingsMenu corresponds to "Fuseau horaire"
-    moreSettingsMenu[2].subMenu = timezoneMenu;
+    moreSettingsMenu[TIMEZONE_MENU_ITEM_INDEX].subMenu = timezoneMenu;
 }
 
 // Update the check icons to match current saved timezone selection
 void refreshTimezoneSelectionIcons(AppContext* ctx) {
-    // Ensure menus exist
+    // Ensure menus exist and are fully wired
     if (!timezoneMenusInitialized) {
-        initializeTimezoneMenus(ctx);
+        initializeAllMenus(ctx);
     }
     // Read current timezone
     char currentTimezone[64] = "";

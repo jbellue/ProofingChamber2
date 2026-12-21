@@ -27,13 +27,15 @@ public:
     void clear();
 
 private:
-    uint8_t _width, _height;        // Current dimensions
-    bool _drawAxes;                 // Draw axis or not
-    float _minValue, _maxValue;     // Value range
-    uint8_t _currentIndex;          // Current position in circular buffer
-    float _values[MAX_GRAPH_WIDTH]; // Circular buffer for values
+    uint8_t _width = 0;             // Current dimensions
+    uint8_t _height = 0;
+    bool _drawAxes = false;         // Draw axis or not
+    float _minValue = 0;            // Value range
+    float _maxValue = 0;
+    uint8_t _currentIndex = 0;      // Current position in circular buffer
+    float _values[MAX_GRAPH_WIDTH] = {}; // Circular buffer for values
 
     // Averaging support
-    float _sumForAverage;
-    uint16_t _countForAverage;
+    float _sumForAverage = 0;
+    uint16_t _countForAverage = 0;
 };

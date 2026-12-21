@@ -6,17 +6,19 @@ bool AdjustValueView::drawValue(int value, uint8_t valueY) {
     }
     _lastValueDrawn = value;
     _display->setFont(u8g2_font_ncenB18_tf);
-    char buffer[6] = {'\0'};
-    const uint8_t writtenChars = sprintf(buffer, "%d", value);
+    // Room for a signed int, the UTF-8 degree sign and the terminator.
+    char buffer[16] = {'\0'};
+    const int writtenChars = snprintf(buffer, sizeof(buffer), "%d\xC2\xB0", value);
+    if (writtenChars < 0 || writtenChars >= static_cast<int>(sizeof(buffer))) {
+        return false;
+    }
     const uint8_t valueWidth = _display->getUTF8Width(buffer);
-    buffer[writtenChars] = 0xC2;
-    buffer[writtenChars+1] = 0xB0;
     const uint8_t valueX = (_display->getDisplayWidth() - valueWidth) / 2;
     _display->setDrawColor(0);
     const uint8_t ascent = _display->getAscent();
     _display->drawBox(0, valueY - ascent, _display->getDisplayWidth(), ascent);
     _display->setDrawColor(1);
-    _display->drawStr(valueX, valueY, buffer);
+    _display->drawUTF8(valueX, valueY, buffer);
     return true;
 }
 
