@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../BaseController.h"
+#include "../ConfirmController.h"
 #include "../../AppContextDecl.h"
 
 // Forward declarations
@@ -8,15 +8,15 @@ class IDisplayManager;
 class PowerOffView;
 class IInputManager;
 
-class PowerOffController : public BaseController {
+class PowerOffController : public ConfirmController {
 public:
     PowerOffController(AppContext* ctx);
     bool update(bool forceRedraw = false) override;
 
 private:
     PowerOffView* _view;
-    bool _onCancelButton;
 
     void beginImpl() override;
     void performPowerOff();
+    void drawConfirmation(bool onCancel) override;
 };

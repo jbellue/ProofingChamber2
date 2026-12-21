@@ -3,9 +3,9 @@
 #include <esp_timer.h>
 #include <driver/gpio.h>
 
-InputManager::InputManager(const gpio_num_t clkPin, gpio_num_t dtPin, gpio_num_t swPin, gpio_num_t ds18b20Pin) :
+InputManager::InputManager(const gpio_num_t clkPin, gpio_num_t dtPin, gpio_num_t swPin) :
         _encoder(clkPin, dtPin, RotaryEncoder::LatchMode::FOUR3),
-        _ds18b20Manager(ds18b20Pin), _encoderSWPin(swPin),
+        _encoderSWPin(swPin),
         _encoderClk(clkPin), _encoderDt(dtPin),
         _buttonIrq(false), _lastRawButtonReading(1), _buttonState(1),
         _initialized(false), _lastDebounceTime(0), _lastEncoderPosition(0),
@@ -24,9 +24,6 @@ void InputManager::resetEncoderPosition() {
 void InputManager::begin() {
     if (!_initialized) {
         initialiseEncoderISR();
-        _ds18b20Manager.begin();
-        _ds18b20Manager.setSlowPolling(true);
-        _ds18b20Manager.startPolling();
         _initialized = true;
     }
     resetEncoderPosition();
@@ -72,8 +69,6 @@ void InputManager::update() {
             }
         }
     }
-
-    _ds18b20Manager.update();
 }
 
 IInputManager::EncoderDirection InputManager::getEncoderDirection() {
@@ -111,13 +106,4 @@ bool InputManager::isButtonPressed() {
         return true;
     }
     return false;
-}
-
-
-void InputManager::slowTemperaturePolling(bool slowPolling) {
-    _ds18b20Manager.setSlowPolling(slowPolling);
-}
-
-float InputManager::getTemperature() const {
-    return _ds18b20Manager.getTemperature();
 }

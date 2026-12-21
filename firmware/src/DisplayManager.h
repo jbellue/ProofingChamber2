@@ -9,6 +9,8 @@ public:
     void begin() override;
     void clear() override;
     void drawBox(uint8_t x, uint8_t y, uint8_t w, uint8_t h) override;
+    void drawFrame(uint8_t x, uint8_t y, uint8_t w, uint8_t h) override;
+    void drawPixel(uint8_t x, uint8_t y) override;
     void drawRBox(uint8_t x, uint8_t y, uint8_t w, uint8_t h, uint8_t r) override;
     void setDrawColor(uint8_t color) override;
     uint8_t getStrWidth(const char* str) override;
@@ -33,7 +35,6 @@ public:
 
     uint8_t drawTitle(const char* title, const uint8_t y = 10) override;
     void drawButtons(const char* buttonTexts[], uint8_t buttonCount, int8_t selectedButton = -1) override;
-    U8G2* getDisplay() { return &_display; }
 private:
     U8G2_SH1106_128X64_NONAME_F_HW_I2C _display;
 };

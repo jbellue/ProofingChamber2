@@ -2,6 +2,7 @@
 #include "DebugUtils.h"
 #include "services/IStorage.h"
 #include "StorageConstants.h"
+#include "TemperatureLimits.h"
 
 TemperatureController::TemperatureController(const gpio_num_t heaterPin, const gpio_num_t coolerPin, const gpio_num_t proofingLedPin, const gpio_num_t coolingLedPin)
     : _heaterPin(heaterPin)
@@ -73,6 +74,17 @@ void TemperatureController::loadTemperatureSettings() {
     } else {
         _lowerLimit = _storage->getInt(storage::keys::COLD_LOWER_LIMIT_KEY, storage::defaults::COLD_LOWER_LIMIT_DEFAULT);
         _higherLimit = _storage->getInt(storage::keys::COLD_UPPER_LIMIT_KEY, storage::defaults::COLD_UPPER_LIMIT_DEFAULT);
+    }
+
+    if (!temperature::isValidLimitPair(_lowerLimit, _higherLimit)) {
+        DEBUG_PRINTLN("Stored temperature limits are invalid - using defaults");
+        if (_currentMode == HEATING) {
+            _lowerLimit = storage::defaults::HOT_LOWER_LIMIT_DEFAULT;
+            _higherLimit = storage::defaults::HOT_UPPER_LIMIT_DEFAULT;
+        } else {
+            _lowerLimit = storage::defaults::COLD_LOWER_LIMIT_DEFAULT;
+            _higherLimit = storage::defaults::COLD_UPPER_LIMIT_DEFAULT;
+        }
     }
 
     DEBUG_PRINT("Mode: ");

@@ -24,16 +24,16 @@ bool AdjustValueView::drawValue(int value, uint8_t valueY) {
 
 void AdjustValueView::drawButtons() {
     const char* buttons[] = {"OK"};
-    IBaseView::drawButtons(buttons, 1, 0);
+    _display->drawButtons(buttons, 1, 0);
 }
 
 uint8_t AdjustValueView::start(const char* title, const int value) {
     reset();
-    clear();
+    _display->clear();
     const uint8_t valueY = _display->drawTitle(title);
     drawValue(value, valueY);
     drawButtons();
-    sendBuffer();
+    _display->sendBuffer();
     return valueY;
 }
 

@@ -9,6 +9,8 @@ public:
     virtual void begin() = 0;
     virtual void clear() = 0;
     virtual void drawBox(uint8_t x, uint8_t y, uint8_t w, uint8_t h) = 0;
+    virtual void drawFrame(uint8_t x, uint8_t y, uint8_t w, uint8_t h) = 0;
+    virtual void drawPixel(uint8_t x, uint8_t y) = 0;
     virtual void drawRBox(uint8_t x, uint8_t y, uint8_t w, uint8_t h, uint8_t r) = 0;
     virtual void setDrawColor(uint8_t color) = 0;
     virtual uint8_t getStrWidth(const char* str) = 0;

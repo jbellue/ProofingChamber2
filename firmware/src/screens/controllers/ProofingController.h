@@ -3,6 +3,7 @@
 #include "../BaseController.h"
 #include "../../AppContextDecl.h"
 #include "../../Graph.h"
+#include "../../ITemperatureSensor.h"
 
 // Forward
 class ProofingView;
@@ -20,9 +21,6 @@ public:
     // Getters for web interface
     time_t getStartTime() const { return _startTime; }
     bool isActive() const { return _startTime != 0; }
-    
-    // Used when the cooling timer expires and proofing should begin.
-    void startProofing();
 
 private:
     ProofingView* _view;
@@ -30,5 +28,6 @@ private:
     time_t _lastTemperatureUpdate;
     time_t _lastGraphUpdate;
     Graph _temperatureGraph;
+    ITemperatureSensor* _temperatureSensor;
     ITemperatureController* _temperatureController;
 };

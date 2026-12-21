@@ -69,7 +69,20 @@ namespace timezones {
         return nullptr;
     }
 
-    // Find timezone global index by POSIX string
+    // Find timezone global index by continent and display name.
+    // Returns -1 when no match is found.
+    inline int findTimezoneIndexByName(const char* continent, const char* name) {
+        for (int i = 0; i < TIMEZONE_COUNT; i++) {
+            if (strcmp(TIMEZONES[i].continent, continent) == 0 &&
+                strcmp(TIMEZONES[i].name, name) == 0) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    // Find timezone global index by POSIX string. Several zones share a POSIX
+    // rule set, so this is only reliable for zones with unique rules.
     inline int findTimezoneIndex(const char* posixString) {
         for (int i = 0; i < TIMEZONE_COUNT; i++) {
             if (strcmp(TIMEZONES[i].posixString, posixString) == 0) {

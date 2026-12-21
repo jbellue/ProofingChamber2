@@ -1,5 +1,6 @@
 #pragma once
 #include "INetworkService.h"
+#include <memory>
 
 // Forward declaration to avoid including WiFiManager.h in header
 class WiFiManager;
@@ -13,9 +14,8 @@ namespace services {
                  std::function<void(const char* apName)> onPortalStarted = nullptr) override;
         void resetSettings() override;
         void configureNtp(const char* timezone, const char* server1, const char* server2) override;
-        bool isTimeSyncReady(uint32_t threshold) override;
         
     private:
-        WiFiManager* _wifiManager;  // Keep WiFiManager alive as member variable
+        std::unique_ptr<WiFiManager> _wifiManager;  // Keep WiFiManager alive as member variable
     };
 }

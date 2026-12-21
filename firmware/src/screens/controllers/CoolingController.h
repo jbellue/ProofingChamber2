@@ -4,6 +4,7 @@
 #include "../views/CoolingView.h"
 #include "../../IInputManager.h"
 #include "../../ITemperatureController.h"
+#include "../../ITemperatureSensor.h"
 #include <ctime>
 
 class CoolingController : public BaseController {
@@ -23,6 +24,7 @@ public:
 
 private:
     CoolingView* _view;
+    ITemperatureSensor* _temperatureSensor;
     ITemperatureController* _temperatureController;
     time_t _endTime;
     time_t _lastUpdateTime;

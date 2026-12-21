@@ -116,7 +116,7 @@ bool AdjustTimeController::update(bool shouldRedraw) {
         shouldRedraw = true;
     }
     if (shouldRedraw) {
-        _view->sendBuffer();
+        flushDisplay();
     }
     return true;
 }

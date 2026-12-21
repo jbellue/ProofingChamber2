@@ -1,8 +1,4 @@
-#include <time.h>
 #include <U8g2lib.h>
-#include <esp_timer.h>
-#include <freertos/FreeRTOS.h>
-#include <freertos/task.h>
 #include <WiFi.h>
 #include "DebugUtils.h"
 #include "Initialization.h"
@@ -89,25 +85,12 @@ void Initialization::drawScreen() {
     _buffer.pushLine("Connexion NTP");
     renderBuffer();
 
-    // Configure NTP via network service
+    // Configure NTP via network service. Time sync continues in the background
+    // while the menu becomes available; controllers handle an unsynchronised clock.
     char timezoneBuf[64];
     _storage->getCharArray(storage::keys::TIMEZONE_KEY, timezoneBuf, sizeof(timezoneBuf), storage::defaults::TIMEZONE_DEFAULT);
-    _networkService->configureNtp(timezoneBuf, "pool.ntp.org", "time.nist.gov");
-    DEBUG_PRINT("Waiting for NTP time sync");
-    const uint64_t timeout_us = esp_timer_get_time() + 30000000ULL; // 30 sec timeout
-    while (!_networkService->isTimeSyncReady(1000000000)) {
-        if (esp_timer_get_time() > timeout_us) {
-            DEBUG_PRINTLN("NTP timeout - continuing anyway");
-            break;
-        }
-        vTaskDelay(pdMS_TO_TICKS(500));
-        _buffer.appendToLastLine(".");
-        renderBuffer();
-        taskYIELD();
-    }
-    DEBUG_PRINTLN("\nTime synced with NTP");
-    _buffer.pushLine("Horloge synchronisée");
-    renderBuffer();
+    _networkService->configureNtp(timezoneBuf);
+    DEBUG_PRINTLN("NTP configuration requested");
 }
 
 void Initialization::renderBuffer() {

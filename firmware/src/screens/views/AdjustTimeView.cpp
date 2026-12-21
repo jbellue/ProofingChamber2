@@ -39,15 +39,15 @@ void AdjustTimeView::drawHighlight(uint8_t selectedItem, uint8_t valueY) {
 
 void AdjustTimeView::drawButtons(const int8_t selectedButton) {
     const char* buttons[] = {"Démarrer", "Annuler"};
-    IBaseView::drawButtons(buttons, 2, selectedButton);
+    _display->drawButtons(buttons, 2, selectedButton);
 }
 
 uint8_t AdjustTimeView::start(const char* title, const SimpleTime& time, uint8_t selectedItem, int8_t selectedButton) {
-    clear();
+    _display->clear();
     uint8_t titleHeight = _display->drawTitle(title);
     drawHighlight(selectedItem, titleHeight);
     drawTime(time, titleHeight);
     drawButtons(selectedButton);
-    sendBuffer();
+    _display->sendBuffer();
     return titleHeight;
 }

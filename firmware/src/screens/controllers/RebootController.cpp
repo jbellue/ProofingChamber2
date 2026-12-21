@@ -5,7 +5,7 @@
 #include <freertos/task.h>
 
 RebootController::RebootController(AppContext* ctx)
-    : BaseController(ctx), _view(nullptr), _rebootService(nullptr), _onCancelButton(true) {}
+    : ConfirmController(ctx), _view(nullptr), _rebootService(nullptr) {}
 
 
 void RebootController::beginImpl() {
@@ -15,21 +15,18 @@ void RebootController::beginImpl() {
         _rebootService = ctx->rebootService;
         _view = ctx->rebootView;
     }
-    _onCancelButton = true;
+    resetConfirmation();
     _view->start();
-    _view->sendBuffer();
+    flushDisplay();
 }
 
 bool RebootController::update(bool shouldRedraw) {
     IInputManager* inputManager = getInputManager();
-    const auto encoderDirection = inputManager->getEncoderDirection();
-    if (encoderDirection != IInputManager::EncoderDirection::None) {
-        _onCancelButton = !_onCancelButton;
-        _view->drawButtons(_onCancelButton);
-        _view->sendBuffer();
+    if (handleConfirmationInput(inputManager)) {
+        flushDisplay();
     }
     if (inputManager->isButtonPressed()) {
-        if (_onCancelButton) {
+        if (isCancelSelected()) {
             return false;
         }
         if (_rebootService) {
@@ -39,5 +36,9 @@ bool RebootController::update(bool shouldRedraw) {
         vTaskDelay(pdMS_TO_TICKS(2000));
     }
     return true;
+}
+
+void RebootController::drawConfirmation(bool onCancel) {
+    _view->drawButtons(onCancel);
 }
 

@@ -1,31 +1,21 @@
 #include "./WebServerService.h"
 #include "../AppContext.h"
 #include "../ITemperatureController.h"
-#include "../IInputManager.h"
+#include "../ITemperatureSensor.h"
 #include "../DebugUtils.h"
 #include "WebPage.h"
 #include "../screens/controllers/ProofingController.h"
 #include "../screens/controllers/CoolingController.h"
 #include "../ScreensManager.h"
 #include <cmath>
+#include <cstring>
 
 namespace services {
 
 WebServerService::WebServerService(AppContext* ctx)
-    : _ctx(ctx), _server(nullptr), _ws(nullptr) {
+    : _ctx(ctx) {
     // Don't create AsyncWebServer here - delays port 80 allocation
     // until after WiFi captive portal completes
-}
-
-WebServerService::~WebServerService() {
-    if (_ws) {
-        delete _ws;
-        _ws = nullptr;
-    }
-    if (_server) {
-        delete _server;
-        _server = nullptr;
-    }
 }
 
 void WebServerService::begin() {
@@ -36,7 +26,7 @@ void WebServerService::begin() {
     // This avoids port conflict with WiFiManager captive portal
     if (!_server) {
         DEBUG_PRINTLN("Creating AsyncWebServer on port 80...");
-        _server = new AsyncWebServer(80);
+        _server.reset(new AsyncWebServer(80));
         if (!_server) {
             DEBUG_PRINTLN("ERROR: Failed to create AsyncWebServer!");
             return;
@@ -59,12 +49,12 @@ void WebServerService::begin() {
 void WebServerService::setupWebSocket() {
     if (!_server) return;
     
-    _ws = new AsyncWebSocket("/ws");
+    _ws.reset(new AsyncWebSocket("/ws"));
     _ws->onEvent([this](AsyncWebSocket* server, AsyncWebSocketClient* client, 
                        AwsEventType type, void* arg, uint8_t* data, size_t len) {
         this->onWebSocketEvent(server, client, type, arg, data, len);
     });
-    _server->addHandler(_ws);
+    _server->addHandler(_ws.get());
 }
 
 void WebServerService::onWebSocketEvent(AsyncWebSocket* server, AsyncWebSocketClient* client,
@@ -78,8 +68,9 @@ void WebServerService::onWebSocketEvent(AsyncWebSocket* server, AsyncWebSocketCl
             DEBUG_PRINT("WebSocket client #");
             DEBUG_PRINT(client->id());
             DEBUG_PRINTLN(" connected");
-            // The page is receive-only: send the initial state immediately.
-            sendStateToClient(client);
+            // The page is receive-only: let loop() send the initial state.
+            _pendingClientId = client->id();
+            _stateRequested = true;
             break;
 
         case WS_EVT_DISCONNECT:
@@ -104,14 +95,18 @@ void WebServerService::notifyStateChange() {
     broadcastScreenState();
 }
 
-WebServerService::LastBroadcastState WebServerService::collectState() const {
-    LastBroadcastState state;
+WebState WebServerService::collectState() const {
+    WebState state;
     if (!_ctx) {
         return state;
     }
 
-    state.temperature = _ctx->input ? _ctx->input->getTemperature() : -999.0f;
-    state.mode = _ctx->tempController ? _ctx->tempController->getMode() : ITemperatureController::OFF;
+    state.temperature = _ctx->temperatureSensor ? _ctx->temperatureSensor->getTemperature() : -999.0f;
+    const ITemperatureController::Mode mode = _ctx->tempController
+        ? _ctx->tempController->getMode() : ITemperatureController::OFF;
+    state.mode = (mode == ITemperatureController::HEATING) ? "heating"
+               : (mode == ITemperatureController::COOLING) ? "cooling"
+               : "off";
     state.screenName = (_ctx->screens && _ctx->screens->getActiveScreen())
         ? _ctx->screens->getActiveScreen()->getScreenName() : "";
 
@@ -125,56 +120,36 @@ WebServerService::LastBroadcastState WebServerService::collectState() const {
     return state;
 }
 
-String WebServerService::buildStateJson(const LastBroadcastState& state) {
-    const char* modeStr = "off";
-    if (state.mode == ITemperatureController::HEATING) modeStr = "heating";
-    else if (state.mode == ITemperatureController::COOLING) modeStr = "cooling";
-
-    // Screen names are compile-time literals, so no JSON escaping is needed here.
-    String output;
-    output.reserve(160);
-    output += "{\"temperature\":";
-    output += String(state.temperature, 1);
-    output += ",\"mode\":\"";
-    output += modeStr;
-    output += "\",\"screenName\":\"";
-    output += state.screenName;
-    output += "\"";
-
-    // Send timestamps - let client calculate elapsed/remaining time
-    if (state.proofingStartTime > 0) {
-        output += ",\"proofingStartTime\":";
-        output += String(static_cast<long>(state.proofingStartTime));
-    }
-    if (state.coolingEndTime > 0) {
-        output += ",\"coolingEndTime\":";
-        output += String(static_cast<long>(state.coolingEndTime));
-    }
-    output += "}";
-    return output;
-}
-
 void WebServerService::broadcastScreenState() {
     if (!_ws || _ws->count() == 0) return;
+
+    // Initial state for a newly connected client, sent from loop().
+    if (_stateRequested) {
+        _stateRequested = false;
+        if (AsyncWebSocketClient* client = _ws->client(_pendingClientId)) {
+            char output[256];
+            if (formatWebStateJson(output, sizeof(output), collectState()) > 0) {
+                client->text(output);
+            }
+        }
+    }
     
-    const LastBroadcastState state = collectState();
+    const WebState state = collectState();
     
     // Only broadcast if something actually changed
     const bool changed =
         fabsf(state.temperature - _lastBroadcast.temperature) > 0.1f ||
-        state.mode != _lastBroadcast.mode ||
-        state.screenName != _lastBroadcast.screenName ||
+        strcmp(state.mode, _lastBroadcast.mode) != 0 ||
+        strcmp(state.screenName, _lastBroadcast.screenName) != 0 ||
         state.proofingStartTime != _lastBroadcast.proofingStartTime ||
         state.coolingEndTime != _lastBroadcast.coolingEndTime;
     if (!changed) return;
     
     _lastBroadcast = state;
-    _ws->textAll(buildStateJson(state));
-}
-
-void WebServerService::sendStateToClient(AsyncWebSocketClient* client) {
-    if (!_ws || !client) return;
-    client->text(buildStateJson(collectState()));  // Send to specific client only
+    char output[256];
+    if (formatWebStateJson(output, sizeof(output), state) > 0) {
+        _ws->textAll(output);
+    }
 }
 
 void WebServerService::setupRoutes() {

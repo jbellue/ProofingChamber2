@@ -1,6 +1,6 @@
 #pragma once
 #include <Arduino.h>
-#include <U8g2lib.h>
+#include "IDisplayManager.h"
 
 // Maximum dimensions for the entire application
 #define MAX_GRAPH_WIDTH  128
@@ -21,7 +21,7 @@ public:
     void addPoint(const float value);
 
     // Draw the graph
-    void draw(U8G2* display, const uint8_t xPos, uint8_t yPos);
+    void draw(IDisplayManager* display, const uint8_t xPos, uint8_t yPos);
 
     // Clear the graph
     void clear();

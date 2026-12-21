@@ -7,16 +7,16 @@
 
 namespace services {
 
-NetworkService::NetworkService() : _wifiManager(nullptr) {
+namespace {
+constexpr uint8_t CONFIG_PORTAL_TIMEOUT_SECONDS = 120;
+}
+
+NetworkService::NetworkService() {
     DEBUG_PRINTLN("NetworkService created");
 }
 
 NetworkService::~NetworkService() {
     DEBUG_PRINTLN("NetworkService destroyed - cleaning up WiFiManager");
-    if (_wifiManager) {
-        delete _wifiManager;
-        _wifiManager = nullptr;
-    }
 }
 
 bool NetworkService::autoConnect(const char* portalSsid,
@@ -33,7 +33,7 @@ bool NetworkService::autoConnect(const char* portalSsid,
     
     DEBUG_PRINTLN("\n📡 Creating WiFiManager instance...");
     if (!_wifiManager) {
-        _wifiManager = new WiFiManager();
+        _wifiManager.reset(new WiFiManager());
         DEBUG_PRINTLN("  ✓ New WiFiManager instance created");
     } else {
         DEBUG_PRINTLN("  ✓ Reusing existing WiFiManager instance");
@@ -45,7 +45,7 @@ bool NetworkService::autoConnect(const char* portalSsid,
     DEBUG_PRINTLN("Configuring WiFiManager...");
     _wifiManager->setCleanConnect(true);          // forget any half-open connection attempts
     _wifiManager->setConnectTimeout(20);          // seconds to wait for WiFi association
-    _wifiManager->setConfigPortalTimeout(0);      // 0 = NO TIMEOUT - portal stays open until configured
+    _wifiManager->setConfigPortalTimeout(CONFIG_PORTAL_TIMEOUT_SECONDS);
     _wifiManager->setWiFiAutoReconnect(true);     // WiFiManager will set auto-reconnect
     _wifiManager->setBreakAfterConfig(true);      // exit once credentials are saved
     _wifiManager->setSaveConfigCallback([]() {
@@ -58,20 +58,8 @@ bool NetworkService::autoConnect(const char* portalSsid,
     
     if (onPortalStarted) {
         _wifiManager->setAPCallback([onPortalStarted](WiFiManager* wm) {
-            // When portal starts after failed connection attempts,
-            // ensure WiFi is in correct AP+STA mode
             DEBUG_PRINTLN("Portal starting");
-
-            WiFi.mode(WIFI_OFF);
-            delay(100);  // Let radio power down
-            
-            WiFi.mode(WIFI_AP_STA);
-            delay(200);  // Let mode transition complete
-            
-            String apName = wm ? wm->getConfigPortalSSID() : String("ConfigPortal");
-            IPAddress apIp = WiFi.softAPIP();
-            wifi_mode_t mode = WiFi.getMode();
-            
+            const String apName = wm ? wm->getConfigPortalSSID() : String("ConfigPortal");
             onPortalStarted(apName.c_str());
         });
     }
@@ -133,10 +121,6 @@ void NetworkService::resetSettings() {
 
 void NetworkService::configureNtp(const char* timezone, const char* server1, const char* server2) {
     configTzTime(timezone, server1, server2);
-}
-
-bool NetworkService::isTimeSyncReady(uint32_t threshold) {
-    return time(nullptr) >= (time_t)threshold;
 }
 
 } // namespace services

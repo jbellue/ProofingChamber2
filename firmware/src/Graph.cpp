@@ -36,7 +36,7 @@ void Graph::addPoint(float value) {
     _currentIndex = (_currentIndex + 1) % _width;
 }
 
-void Graph::draw(U8G2* display, const uint8_t xPos, uint8_t yPos) {
+void Graph::draw(IDisplayManager* display, const uint8_t xPos, uint8_t yPos) {
     if (!display || _width == 0 || _height == 0 || _maxValue <= _minValue) {
         return;
     }

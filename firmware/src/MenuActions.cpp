@@ -7,24 +7,23 @@
 #include "Timezones.h"
 #include "TimezoneHelpers.h"
 #include "StorageConstants.h"
+#include "utils/TimeUtils.h"
 
 // Static member definitions
 SimpleTime MenuActions::s_proofInTime(0, 0, 0);
 SimpleTime MenuActions::s_proofAtTime(0, 0, 0);
 
-MenuActions::MenuActions(AppContext* ctx, AdjustValueController* adjustValueController, 
-        AdjustTimeController* adjustTimeController, ProofingController* proofingController, CoolingController* coolingController,
-        WiFiResetController* wifiResetController, RebootController* rebootController, DataDisplayController* dataDisplayController, ConfirmTimezoneController* confirmTimezoneController, PowerOffController* powerOffController) :
+MenuActions::MenuActions(AppContext* ctx) :
     _ctx(ctx),
-    _adjustTimeController(adjustTimeController),
-    _adjustValueController(adjustValueController),
-    _proofingController(proofingController),
-    _coolingController(coolingController),
-    _wifiResetController(wifiResetController),
-    _rebootController(rebootController),
-    _powerOffController(powerOffController),
-    _dataDisplayController(dataDisplayController),
-    _confirmTimezoneController(confirmTimezoneController)
+    _adjustTimeController(ctx ? ctx->adjustTimeController : nullptr),
+    _adjustValueController(ctx ? ctx->adjustValueController : nullptr),
+    _proofingController(ctx ? ctx->proofingController : nullptr),
+    _coolingController(ctx ? ctx->coolingController : nullptr),
+    _wifiResetController(ctx ? ctx->wifiResetController : nullptr),
+    _rebootController(ctx ? ctx->rebootController : nullptr),
+    _powerOffController(ctx ? ctx->powerOffController : nullptr),
+    _dataDisplayController(ctx ? ctx->dataDisplayController : nullptr),
+    _confirmTimezoneController(ctx ? ctx->confirmTimezoneController : nullptr)
 {}
 
 BaseController* MenuActions::currentMenuScreen() const {
@@ -43,11 +42,11 @@ void MenuActions::navigateTo(BaseController* target) {
     target->setNextScreen(menu);
 }
 
-void MenuActions::prepareValueAdjust(const char* title, const char* key) {
+void MenuActions::prepareValueAdjust(const char* title, const temperature::LimitTarget& target) {
     if (!_adjustValueController) {
         return;
     }
-    _adjustValueController->prepare(title, key);
+    _adjustValueController->prepare(title, target);
     navigateTo(_adjustValueController);
 }
 
@@ -74,7 +73,7 @@ void MenuActions::proofAtAction() {
 
     SimpleTime startTime(0, 0, 0);
     struct tm timeinfo = {};
-    if (getLocalTime(&timeinfo)) {
+    if (timeutils::nowLocal(timeinfo)) {
         startTime.hours = timeinfo.tm_hour;
         startTime.minutes = timeinfo.tm_min;
     } else {
@@ -86,19 +85,19 @@ void MenuActions::proofAtAction() {
 }
 
 void MenuActions::adjustHotLowerLimit() {
-    prepareValueAdjust("Limite basse\n" "de chauffe", storage::keys::HOT_LOWER_LIMIT_KEY);
+    prepareValueAdjust("Limite basse\n" "de chauffe", temperature::heatingLowerTarget());
 }
 
 void MenuActions::adjustHotHigherLimit() {
-    prepareValueAdjust("Limite haute\n" "de chauffe", storage::keys::HOT_UPPER_LIMIT_KEY);
+    prepareValueAdjust("Limite haute\n" "de chauffe", temperature::heatingUpperTarget());
 }
 
 void MenuActions::adjustColdLowerLimit() {
-    prepareValueAdjust("Limite basse\n" "de froid", storage::keys::COLD_LOWER_LIMIT_KEY);
+    prepareValueAdjust("Limite basse\n" "de froid", temperature::coolingLowerTarget());
 }
 
 void MenuActions::adjustColdHigherLimit() {
-    prepareValueAdjust("Limite haute\n" "de froid", storage::keys::COLD_UPPER_LIMIT_KEY);
+    prepareValueAdjust("Limite haute\n" "de froid", temperature::coolingUpperTarget());
 }
 
 void MenuActions::resetWiFiAndReboot() {
@@ -124,10 +123,8 @@ void MenuActions::showDataDisplay() {
 // Static callback functions for time calculations
 time_t MenuActions::calculateProofInEndTime() {
     // Convert stored time to seconds delay from now
-    struct tm now;
-    getLocalTime(&now);
-    time_t nowTime = mktime(&now);
-    time_t delayInSeconds =
+    const time_t nowTime = timeutils::nowEpoch();
+    const time_t delayInSeconds =
         s_proofInTime.days * 86400 +
         s_proofInTime.hours * 3600 +
         s_proofInTime.minutes * 60;
@@ -136,8 +133,11 @@ time_t MenuActions::calculateProofInEndTime() {
 
 time_t MenuActions::calculateProofAtEndTime() {
     // Convert stored time to target time_t
-    struct tm targetTime;
-    getLocalTime(&targetTime);
+    struct tm targetTime = {};
+    if (!timeutils::nowLocal(targetTime)) {
+        DEBUG_PRINTLN("Clock not synchronized - cannot schedule proof-at");
+        return 0;
+    }
 
     targetTime.tm_mday += s_proofAtTime.days;
     targetTime.tm_hour = s_proofAtTime.hours;

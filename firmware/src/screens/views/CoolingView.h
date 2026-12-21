@@ -7,7 +7,7 @@
 
 class CoolingView : public IBaseView {
 public:
-    explicit CoolingView(DisplayManager* display): IBaseView(display) {};
+    explicit CoolingView(IDisplayManager* display): IBaseView(display) {};
     bool drawTime(const int remainingSeconds);
     bool drawTemperature(const float currentTemp);
     bool drawIcons(OptionalBool iconState);

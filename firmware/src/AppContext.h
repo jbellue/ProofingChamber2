@@ -5,6 +5,7 @@
 
 class IDisplayManager;
 class IInputManager;
+class ITemperatureSensor;
 class ITemperatureController;
 struct ScreensManager;
 // Forward declarations for view types
@@ -19,6 +20,13 @@ class ConfirmTimezoneView;
 class PowerOffView;
 class ProofingController;
 class CoolingController;
+class AdjustValueController;
+class AdjustTimeController;
+class WiFiResetController;
+class RebootController;
+class DataDisplayController;
+class ConfirmTimezoneController;
+class PowerOffController;
 class Menu;
 namespace services { struct INetworkService; struct IStorage; struct IWebServerService; }
 
@@ -29,6 +37,7 @@ namespace services {
 struct AppContext {
     IDisplayManager* display = nullptr;
     IInputManager* input = nullptr;
+    ITemperatureSensor* temperatureSensor = nullptr;
     ITemperatureController* tempController = nullptr;
     ScreensManager* screens = nullptr;
     services::IRebootService* rebootService = nullptr;
@@ -57,6 +66,13 @@ struct AppContext {
     // Controller instances
     ProofingController* proofingController = nullptr;
     CoolingController* coolingController = nullptr;
+    AdjustValueController* adjustValueController = nullptr;
+    AdjustTimeController* adjustTimeController = nullptr;
+    WiFiResetController* wifiResetController = nullptr;
+    RebootController* rebootController = nullptr;
+    DataDisplayController* dataDisplayController = nullptr;
+    ConfirmTimezoneController* confirmTimezoneController = nullptr;
+    PowerOffController* powerOffController = nullptr;
     
     // Menu
     Menu* menu = nullptr;

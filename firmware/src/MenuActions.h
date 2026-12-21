@@ -12,12 +12,13 @@
 #include "screens/controllers/ConfirmTimezoneController.h"
 #include "screens/controllers/PowerOffController.h"
 #include "AppContextDecl.h"
+#include "TemperatureLimits.h"
 
 class Menu;  // Forward declaration
 
 class MenuActions {
 public:
-    MenuActions(AppContext* ctx, AdjustValueController* adjustValueController, AdjustTimeController* adjustTimeController, ProofingController* proofingController, CoolingController* coolingController, WiFiResetController* wifiResetController, RebootController* reboot, DataDisplayController* dataDisplayController, ConfirmTimezoneController* confirmTimezoneController, PowerOffController* powerOffController);
+    explicit MenuActions(AppContext* ctx);
     
     // Set the Menu instance for context-aware actions
     void setMenu(Menu* menu) { _menu = menu; }
@@ -60,7 +61,7 @@ private:
     // Navigation helpers
     BaseController* currentMenuScreen() const;
     void navigateTo(BaseController* target);
-    void prepareValueAdjust(const char* title, const char* key);
+    void prepareValueAdjust(const char* title, const temperature::LimitTarget& target);
 };
 
 #endif

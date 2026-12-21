@@ -1,18 +1,42 @@
 #pragma once
 
-#include "../../DisplayManager.h"
+#include "../../IDisplayManager.h"
+#include <U8g2lib.h>
+#include <cstdio>
 
 class IBaseView {
 public:
-    explicit IBaseView(DisplayManager* display) : _display(display) {}
+    enum class TextAlign { Left, Center, Right };
+
+    explicit IBaseView(IDisplayManager* display) : _display(display) {}
     virtual ~IBaseView() = default;
 
-    // Common interface for all views
-    virtual void clear() { if (_display) _display->clear(); }
-    virtual void sendBuffer() { if (_display) _display->sendBuffer(); }
-    virtual void drawTitle(const char* title, uint8_t y = 10) { if (_display) _display->drawTitle(title, y); }
-    virtual void drawButtons(const char* buttonTexts[], uint8_t buttonCount, int8_t selectedButton = -1) { if (_display) _display->drawButtons(buttonTexts, buttonCount, selectedButton); }
-    virtual void setFont(const uint8_t* font) { if (_display) _display->setFont(font); }
 protected:
-    DisplayManager* _display;
+    // Draw a formatted temperature at the given baseline and clear the same
+    // area using the widest expected value in clearTemplate.
+    void drawTemperatureValue(const float temperature, const uint8_t y,
+                              const TextAlign align, const char* suffix,
+                              const char* clearTemplate) {
+        if (!_display) return;
+
+        _display->setFont(u8g2_font_t0_11_tf);
+        char buffer[16];
+        snprintf(buffer, sizeof(buffer), "%.1f%s", temperature, suffix);
+
+        const uint8_t width = _display->getUTF8Width(clearTemplate);
+        uint8_t x = 0;
+        if (align == TextAlign::Center) {
+            x = (_display->getDisplayWidth() - width) / 2;
+        } else if (align == TextAlign::Right) {
+            x = _display->getDisplayWidth() - width;
+        }
+        const uint8_t height = _display->getAscent() - _display->getDescent();
+
+        _display->setDrawColor(0);
+        _display->drawBox(x, y - _display->getAscent(), width, height);
+        _display->setDrawColor(1);
+        _display->drawUTF8(x, y, buffer);
+    }
+
+    IDisplayManager* _display;
 };
