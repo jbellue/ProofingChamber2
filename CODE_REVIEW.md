@@ -188,11 +188,12 @@ activation. The remaining caveats are documented in §5.
 
 ## 7. Post-review hardware validation
 
-- First hardware run: the EC11E encoder produced skipped or extra detents. A
-  trial with `TWO03` made this reproducible as two ticks per click, confirming
-  the EC11E has four quadrature transitions per detent and that `FOUR3` is the
-  correct latch mode. The final firmware uses `FOUR3` and adds a 2 ms ISR edge
-  debounce to reject contact-bounce clusters.
+- Encoder bring-up: the EC11E has four quadrature transitions per detent. A
+  `TWO03` trial produced exactly two ticks per click, confirming the four-step
+  count. Latching at the detent (`FOUR3`) was sensitive to contact bounce at the
+  rest position; a 2 ms edge gate rejected real transitions as well. The current
+  firmware uses `FOUR0`, which latches at the mid-travel state, still one step
+  per click but away from the bounce-prone detent. No time gate is applied.
 - The remaining hardware checklist is unchanged: web status/reconnect, portal
   timeout, NTP sync, limit boundaries, cooling-to-proofing transition, DS18B20
   recovery, OLED layout, and relay polarity.
