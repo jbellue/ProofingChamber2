@@ -5,9 +5,8 @@
 
 InputManager::InputManager(const gpio_num_t clkPin, gpio_num_t dtPin, gpio_num_t swPin) :
         // The EC11E has four quadrature transitions per detent, with both
-        // switches open at rest (state 3). FOUR0 latches at the mid-travel
-        // state 0, which avoids counting contact bounce at the detent itself.
-        _encoder(clkPin, dtPin, RotaryEncoder::LatchMode::FOUR0),
+        // switches open at rest (state 3). FOUR3 counts one step per detent.
+        _encoder(clkPin, dtPin, RotaryEncoder::LatchMode::FOUR3),
         _encoderSWPin(swPin),
         _encoderClk(clkPin), _encoderDt(dtPin),
         _buttonIrq(false), _lastRawButtonReading(1), _buttonState(1),
@@ -26,31 +25,41 @@ void InputManager::resetEncoderPosition() {
 
 void InputManager::begin() {
     if (!_initialized) {
-        initialiseEncoderISR();
+        initialiseInputHardware();
         _initialized = true;
     }
+    _encoder.tick();
     resetEncoderPosition();
 }
 
-void InputManager::initialiseEncoderISR()
+void InputManager::initialiseInputHardware()
 {
-    // Configure encoder pins using ESP-IDF for fast ISR reads
-    gpio_config_t cfg = {
-        .pin_bit_mask = (1ULL << _encoderClk) | (1ULL << _encoderDt) | (1ULL << _encoderSWPin),
+    // Encoder channels are polled; only the push button uses an interrupt.
+    gpio_config_t encoderCfg = {
+        .pin_bit_mask = (1ULL << _encoderClk) | (1ULL << _encoderDt),
+        .mode = GPIO_MODE_INPUT,
+        .pull_up_en = GPIO_PULLUP_ENABLE,
+        .pull_down_en = GPIO_PULLDOWN_DISABLE,
+        .intr_type = GPIO_INTR_DISABLE
+    };
+    gpio_config(&encoderCfg);
+
+    gpio_config_t buttonCfg = {
+        .pin_bit_mask = (1ULL << _encoderSWPin),
         .mode = GPIO_MODE_INPUT,
         .pull_up_en = GPIO_PULLUP_ENABLE,
         .pull_down_en = GPIO_PULLDOWN_DISABLE,
         .intr_type = GPIO_INTR_ANYEDGE
     };
-    gpio_config(&cfg);
+    gpio_config(&buttonCfg);
     gpio_install_isr_service(0);
-    // Register handlers with context
-    gpio_isr_handler_add(_encoderClk, InputManager::isrEncoder, this);
-    gpio_isr_handler_add(_encoderDt, InputManager::isrEncoder, this);
     gpio_isr_handler_add(_encoderSWPin, InputManager::isrButton, this);
 }
 
 void InputManager::update() {
+    // Poll the quadrature decoder from the main loop. The earlier ISR-based
+    // decoder missed edges on this hardware; polling is the proven path.
+    _encoder.tick();
     const long pos = _encoder.getPosition();
     const long delta = pos - _lastEncoderPosition;
     if (delta != 0) {
@@ -88,13 +97,6 @@ IInputManager::EncoderDirection InputManager::getEncoderDirection() {
 
 int InputManager::getPendingSteps() const {
     return _pendingSteps >= 0 ? _pendingSteps : -_pendingSteps;
-}
-
-void IRAM_ATTR InputManager::isrEncoder(void* arg) {
-    auto* self = static_cast<InputManager*>(arg);
-    const int s1 = gpio_get_level(self->_encoderClk);
-    const int s2 = gpio_get_level(self->_encoderDt);
-    self->_encoder.tick(s1, s2);
 }
 
 void IRAM_ATTR InputManager::isrButton(void* arg) {

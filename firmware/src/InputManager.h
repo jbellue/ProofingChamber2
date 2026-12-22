@@ -8,18 +8,16 @@ class InputManager : public IInputManager {
 public:
     InputManager(const gpio_num_t clkPin, gpio_num_t dtPin, gpio_num_t swPin);
     void begin() override;
-    void initialiseEncoderISR();
     void update() override;
     void resetEncoderPosition() override;
     bool isButtonPressed() override;
     IInputManager::EncoderDirection getEncoderDirection() override;
     int getPendingSteps() const override;
 private:
-    static void isrEncoder(void* arg);
+    void initialiseInputHardware();
 
     RotaryEncoder _encoder;
     gpio_num_t _encoderSWPin;
-    // Fast GPIO identifiers for ISR-level reads
     gpio_num_t _encoderClk;
     gpio_num_t _encoderDt;
     volatile bool _buttonIrq;
