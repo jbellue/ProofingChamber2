@@ -4,7 +4,9 @@
 #include <driver/gpio.h>
 
 InputManager::InputManager(const gpio_num_t clkPin, gpio_num_t dtPin, gpio_num_t swPin) :
-        _encoder(clkPin, dtPin, RotaryEncoder::LatchMode::FOUR3),
+        // The EC11E produces two quadrature transitions per detent, so latch at
+        // states 0 and 3 (TWO03); FOUR3 would count once every two detents.
+        _encoder(clkPin, dtPin, RotaryEncoder::LatchMode::TWO03),
         _encoderSWPin(swPin),
         _encoderClk(clkPin), _encoderDt(dtPin),
         _buttonIrq(false), _lastRawButtonReading(1), _buttonState(1),

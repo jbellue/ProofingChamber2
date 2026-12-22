@@ -183,3 +183,15 @@ activation. The remaining caveats are documented in §5.
 - Ran `cppcheck`, a full PlatformIO build, and the native test suite. No physical
   hardware was available.
 - Findings remain in the history as individual commits for traceability.
+
+---
+
+## 7. Post-review hardware validation
+
+- First hardware run: the EC11E encoder produced skipped or extra detents because
+  the firmware used the library's four-step latch mode (`FOUR3`). The EC11E has
+  two quadrature transitions per detent, so the input manager now uses `TWO03`
+  (latch at states 0 and 3). Rebuilt and reflashed.
+- The remaining hardware checklist is unchanged: web status/reconnect, portal
+  timeout, NTP sync, limit boundaries, cooling-to-proofing transition, DS18B20
+  recovery, OLED layout, and relay polarity.
