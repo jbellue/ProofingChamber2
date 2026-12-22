@@ -4,14 +4,15 @@
 #include <driver/gpio.h>
 
 InputManager::InputManager(const gpio_num_t clkPin, gpio_num_t dtPin, gpio_num_t swPin) :
-        // The EC11E produces two quadrature transitions per detent, so latch at
-        // states 0 and 3 (TWO03); FOUR3 would count once every two detents.
-        _encoder(clkPin, dtPin, RotaryEncoder::LatchMode::TWO03),
+        // The EC11E has four quadrature transitions per detent, with both
+        // switches open at rest (state 3). FOUR3 therefore counts one step per
+        // detent.
+        _encoder(clkPin, dtPin, RotaryEncoder::LatchMode::FOUR3),
         _encoderSWPin(swPin),
         _encoderClk(clkPin), _encoderDt(dtPin),
         _buttonIrq(false), _lastRawButtonReading(1), _buttonState(1),
         _initialized(false), _lastDebounceTime(0), _lastEncoderPosition(0),
-        _pendingSteps(0), _buttonPressed(false)
+        _lastEncoderIsrUs(0), _pendingSteps(0), _buttonPressed(false)
 {
     _encoder.setPosition(0);
 }
@@ -91,6 +92,16 @@ int InputManager::getPendingSteps() const {
 
 void IRAM_ATTR InputManager::isrEncoder(void* arg) {
     auto* self = static_cast<InputManager*>(arg);
+
+    // Contact bounce produces clusters of edges; accept at most one edge per
+    // 2 ms. Real detent transitions are several milliseconds apart.
+    constexpr int64_t ENCODER_EDGE_DEBOUNCE_US = 2000;
+    const int64_t now = esp_timer_get_time();
+    if (now - self->_lastEncoderIsrUs < ENCODER_EDGE_DEBOUNCE_US) {
+        return;
+    }
+    self->_lastEncoderIsrUs = now;
+
     const int s1 = gpio_get_level(self->_encoderClk);
     const int s2 = gpio_get_level(self->_encoderDt);
     self->_encoder.tick(s1, s2);

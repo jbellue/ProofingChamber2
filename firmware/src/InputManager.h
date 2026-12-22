@@ -28,6 +28,7 @@ private:
     bool _initialized;
     unsigned long _lastDebounceTime;
     long _lastEncoderPosition;
+    volatile int64_t _lastEncoderIsrUs;
     int _pendingSteps;
     bool _buttonPressed;
     const unsigned long _debounceDelay = 50;

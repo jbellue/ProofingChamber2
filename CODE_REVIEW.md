@@ -188,10 +188,11 @@ activation. The remaining caveats are documented in §5.
 
 ## 7. Post-review hardware validation
 
-- First hardware run: the EC11E encoder produced skipped or extra detents because
-  the firmware used the library's four-step latch mode (`FOUR3`). The EC11E has
-  two quadrature transitions per detent, so the input manager now uses `TWO03`
-  (latch at states 0 and 3). Rebuilt and reflashed.
+- First hardware run: the EC11E encoder produced skipped or extra detents. A
+  trial with `TWO03` made this reproducible as two ticks per click, confirming
+  the EC11E has four quadrature transitions per detent and that `FOUR3` is the
+  correct latch mode. The final firmware uses `FOUR3` and adds a 2 ms ISR edge
+  debounce to reject contact-bounce clusters.
 - The remaining hardware checklist is unchanged: web status/reconnect, portal
   timeout, NTP sync, limit boundaries, cooling-to-proofing transition, DS18B20
   recovery, OLED layout, and relay polarity.
