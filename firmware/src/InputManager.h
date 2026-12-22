@@ -15,6 +15,7 @@ public:
     int getPendingSteps() const override;
 private:
     void initialiseInputHardware();
+    static void encoderTask(void* arg);
 
     RotaryEncoder _encoder;
     gpio_num_t _encoderSWPin;

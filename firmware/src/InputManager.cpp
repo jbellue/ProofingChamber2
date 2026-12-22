@@ -2,6 +2,8 @@
 #include "DebugUtils.h"
 #include <esp_timer.h>
 #include <driver/gpio.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/task.h>
 
 InputManager::InputManager(const gpio_num_t clkPin, gpio_num_t dtPin, gpio_num_t swPin) :
         // The EC11E has four quadrature transitions per detent, with both
@@ -27,9 +29,29 @@ void InputManager::begin() {
     if (!_initialized) {
         initialiseInputHardware();
         _initialized = true;
+        _encoder.tick();
+        resetEncoderPosition();
+
+        // Poll at a fixed 2 ms period so menu animation and display writes do
+        // not delay quadrature sampling. Priority 2 is above the Arduino loop
+        // task, but the task only reads two GPIOs and runs briefly.
+        if (xTaskCreate(encoderTask, "encoder", 2048, this, 2, nullptr) != pdPASS) {
+            DEBUG_PRINTLN("Failed to create encoder task");
+        }
+        return;
     }
     _encoder.tick();
     resetEncoderPosition();
+}
+
+void InputManager::encoderTask(void* arg) {
+    auto* self = static_cast<InputManager*>(arg);
+    const TickType_t period = pdMS_TO_TICKS(2);
+    TickType_t lastWake = xTaskGetTickCount();
+    for (;;) {
+        self->_encoder.tick();
+        vTaskDelayUntil(&lastWake, period);
+    }
 }
 
 void InputManager::initialiseInputHardware()
@@ -57,9 +79,8 @@ void InputManager::initialiseInputHardware()
 }
 
 void InputManager::update() {
-    // Poll the quadrature decoder from the main loop. The earlier ISR-based
-    // decoder missed edges on this hardware; polling is the proven path.
-    _encoder.tick();
+    // The encoder is sampled by encoderTask(); only read the accumulated
+    // position here so menu animation cannot cause missed steps.
     const long pos = _encoder.getPosition();
     const long delta = pos - _lastEncoderPosition;
     if (delta != 0) {

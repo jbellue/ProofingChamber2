@@ -189,11 +189,11 @@ activation. The remaining caveats are documented in §5.
 ## 7. Post-review hardware validation
 
 - Encoder bring-up: the EC11E has four quadrature transitions per detent. The
-  ISR-based decoder introduced in the earlier refactor missed edges; latching at
-  the detent was also sensitive to contact bounce, and a 2 ms edge gate rejected
-  real transitions. The encoder is back on the known-good polling path:
-  `_encoder.tick()` runs from `InputManager::update()` with `FOUR3`, one step per
-  detent. Only the push button still uses an interrupt.
+  ISR-based decoder missed edges and time-gated variants swallowed real
+  transitions. The main-loop polling path was stable for normal clicks but lost
+  steps while the menu animation blocked `loop()` during display writes. The
+  encoder is now sampled by a dedicated 2 ms task (still `FOUR3`, one step per
+  detent), so animation cannot delay sampling. Only the push button uses an ISR.
 - The remaining hardware checklist is unchanged: web status/reconnect, portal
   timeout, NTP sync, limit boundaries, cooling-to-proofing transition, DS18B20
   recovery, OLED layout, and relay polarity.
