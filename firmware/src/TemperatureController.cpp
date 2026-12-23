@@ -2,6 +2,7 @@
 #include "DebugUtils.h"
 #include "services/IStorage.h"
 #include "StorageConstants.h"
+#include "TemperatureLimits.h"
 
 TemperatureController::TemperatureController(const gpio_num_t heaterPin, const gpio_num_t coolerPin, const gpio_num_t proofingLedPin, const gpio_num_t coolingLedPin)
     : _heaterPin(heaterPin)
@@ -19,14 +20,6 @@ TemperatureController::TemperatureController(const gpio_num_t heaterPin, const g
 
 void TemperatureController::setStorage(services::IStorage* storage) {
     _storage = storage;
-}
-
-void TemperatureController::setDefaultLimits(int8_t lower, int8_t higher) {
-    _lowerLimit = lower;
-    _higherLimit = higher;
-    DEBUG_PRINTLN("Using default temperature limits");
-    DEBUG_PRINT("Lower: "); DEBUG_PRINTLN(_lowerLimit);
-    DEBUG_PRINT("Higher: "); DEBUG_PRINTLN(_higherLimit);
 }
 
 void TemperatureController::begin() {
@@ -62,19 +55,36 @@ void TemperatureController::setMode(Mode mode) {
 }
 
 void TemperatureController::loadTemperatureSettings() {
-    switch (_currentMode)
-    {
-        case HEATING:
+    if (_currentMode == OFF) {
+        return;
+    }
 
-            _lowerLimit = _storage->getInt(storage::keys::HOT_LOWER_LIMIT_KEY, storage::defaults::HOT_LOWER_LIMIT_DEFAULT);
-            _higherLimit = _storage->getInt(storage::keys::HOT_UPPER_LIMIT_KEY, storage::defaults::HOT_UPPER_LIMIT_DEFAULT);
-            break;
-        case COOLING:
-            _lowerLimit = _storage->getInt(storage::keys::COLD_LOWER_LIMIT_KEY, storage::defaults::COLD_LOWER_LIMIT_DEFAULT);
-            _higherLimit = _storage->getInt(storage::keys::COLD_UPPER_LIMIT_KEY, storage::defaults::COLD_UPPER_LIMIT_DEFAULT);
-            break;
-        case OFF:
-            return; // No need to load settings when off
+    if (!_storage) {
+        DEBUG_PRINTLN("Storage unavailable - using built-in defaults");
+        if (_currentMode == HEATING) {
+            _lowerLimit = storage::defaults::HOT_LOWER_LIMIT_DEFAULT;
+            _higherLimit = storage::defaults::HOT_UPPER_LIMIT_DEFAULT;
+        } else {
+            _lowerLimit = storage::defaults::COLD_LOWER_LIMIT_DEFAULT;
+            _higherLimit = storage::defaults::COLD_UPPER_LIMIT_DEFAULT;
+        }
+    } else if (_currentMode == HEATING) {
+        _lowerLimit = _storage->getInt(storage::keys::HOT_LOWER_LIMIT_KEY, storage::defaults::HOT_LOWER_LIMIT_DEFAULT);
+        _higherLimit = _storage->getInt(storage::keys::HOT_UPPER_LIMIT_KEY, storage::defaults::HOT_UPPER_LIMIT_DEFAULT);
+    } else {
+        _lowerLimit = _storage->getInt(storage::keys::COLD_LOWER_LIMIT_KEY, storage::defaults::COLD_LOWER_LIMIT_DEFAULT);
+        _higherLimit = _storage->getInt(storage::keys::COLD_UPPER_LIMIT_KEY, storage::defaults::COLD_UPPER_LIMIT_DEFAULT);
+    }
+
+    if (!temperature::isValidLimitPair(_lowerLimit, _higherLimit)) {
+        DEBUG_PRINTLN("Stored temperature limits are invalid - using defaults");
+        if (_currentMode == HEATING) {
+            _lowerLimit = storage::defaults::HOT_LOWER_LIMIT_DEFAULT;
+            _higherLimit = storage::defaults::HOT_UPPER_LIMIT_DEFAULT;
+        } else {
+            _lowerLimit = storage::defaults::COLD_LOWER_LIMIT_DEFAULT;
+            _higherLimit = storage::defaults::COLD_UPPER_LIMIT_DEFAULT;
+        }
     }
 
     DEBUG_PRINT("Mode: ");
@@ -83,6 +93,10 @@ void TemperatureController::loadTemperatureSettings() {
     DEBUG_PRINTLN(_lowerLimit);
     DEBUG_PRINT("Higher: ");
     DEBUG_PRINTLN(_higherLimit);
+}
+
+void TemperatureController::reloadSettings() {
+    loadTemperatureSettings();
 }
 
 void TemperatureController::update(float currentTemp) {

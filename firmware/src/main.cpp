@@ -4,14 +4,16 @@
 #include "DebugUtils.h"
 #include "DisplayManager.h"
 #include "InputManager.h"
+#include "DS18B20Manager.h"
 #include "MenuActions.h"
 #include "MenuItems.h"
 #include "screens/Initialization.h"
 #include "screens/Menu.h"
 #include "services/RebootService.h"
 #include "services/NetworkService.h"
-#include "services/StorageAdapter.h"
+#include "services/PreferencesStorage.h"
 #include "services/IStorage.h"
+#include "services/WebServerService.h"
 #include "screens/controllers/ProofingController.h"
 #include "screens/controllers/AdjustTimeController.h"
 #include "screens/controllers/AdjustValueController.h"
@@ -31,7 +33,6 @@
 #include "screens/views/ConfirmTimezoneView.h"
 #include "screens/views/PowerOffView.h"
 #include "ScreensManager.h"
-#include "Storage.h"
 #include "TemperatureController.h"
 #include "AppContextDecl.h"
 
@@ -46,12 +47,13 @@
 
 // Global objects
 DisplayManager displayManager(U8G2_R0);
-// Storage adapter and temperature controller depend on storage
-services::StorageAdapter storageAdapter;
+// Storage and temperature controller depend on storage
+services::PreferencesStorage preferencesStorage;
 TemperatureController temperatureController(HEATING_RELAY_PIN, COOLING_RELAY_PIN, PROOFING_LED_PIN, COOLING_LED_PIN);
+DS18B20Manager temperatureSensor(DS18B20_PIN);
 
 ScreensManager screensManager;
-InputManager inputManager(ENCODER_CLK, ENCODER_DT, ENCODER_SW, DS18B20_PIN);
+InputManager inputManager(ENCODER_CLK, ENCODER_DT, ENCODER_SW);
 // Global AppContext instance (defined early so globals can receive its pointer)
 AppContext appContext;
 
@@ -83,6 +85,7 @@ Menu* menu = nullptr; // Created in setup
 // Network and reboot services
 services::NetworkService networkService;
 services::RebootService rebootService;
+services::WebServerService webServerService(&appContext);
 
 // Static view instances (allocated on stack)
 static AdjustValueView adjustValueView(&displayManager);
@@ -106,13 +109,14 @@ void setup() {
     gpio_hold_dis(PROOFING_LED_PIN);
     gpio_hold_dis(HEATING_RELAY_PIN);
     gpio_hold_dis(COOLING_RELAY_PIN);
-    if (!storageAdapter.begin()) {
+    if (!preferencesStorage.begin()) {
         DEBUG_PRINTLN("Storage initialization failed - using safe defaults");
-        // Set safe default temperatures (moderate room temperature range)
-        temperatureController.setDefaultLimits(23, 27);
     }
     displayManager.begin();
     inputManager.begin();
+    temperatureSensor.begin();
+    temperatureSensor.setSlowPolling(true);
+    temperatureSensor.startPolling();
     temperatureController.begin();
 
     // Initialize output pin
@@ -130,9 +134,11 @@ void setup() {
     appContext.input = &inputManager;
     appContext.screens = &screensManager;
     appContext.tempController = &temperatureController;
+    appContext.temperatureSensor = &temperatureSensor;
     appContext.rebootService = &rebootService;
     appContext.networkService = &networkService;
-    appContext.storage = &storageAdapter;
+    appContext.storage = &preferencesStorage;
+    appContext.webServerService = &webServerService;
     appContext.encoderButtonPin = ENCODER_SW;
     appContext.heaterRelayPin = HEATING_RELAY_PIN;
     appContext.coolerRelayPin = COOLING_RELAY_PIN;
@@ -149,6 +155,17 @@ void setup() {
     appContext.dataDisplayView = &dataDisplayView;
     appContext.confirmTimezoneView = &confirmTimezoneView;
     appContext.powerOffView = &powerOffView;
+    
+    // Add controller pointers to AppContext
+    appContext.proofingController = proofingController;
+    appContext.coolingController = coolingController;
+    appContext.adjustValueController = adjustValueController;
+    appContext.adjustTimeController = adjustTimeController;
+    appContext.wifiResetController = wifiResetController;
+    appContext.rebootController = reboot;
+    appContext.dataDisplayController = dataDisplayController;
+    appContext.confirmTimezoneController = confirmTimezoneController;
+    appContext.powerOffController = powerOffController;
 
     // Provide storage to TemperatureController now that AppContext.storage is set
     temperatureController.setStorage(appContext.storage);
@@ -157,11 +174,14 @@ void setup() {
     static Initialization initializationInstance(&appContext);
     initialization = &initializationInstance;
     
-    static MenuActions menuActionsInstance(&appContext, adjustValueController, adjustTimeController, proofingController, coolingController, wifiResetController, reboot, dataDisplayController, confirmTimezoneController, powerOffController);
+    static MenuActions menuActionsInstance(&appContext);
     menuActions = &menuActionsInstance;
     
     static Menu menuInstance(&appContext, menuActions);
     menu = &menuInstance;
+    
+    // Add menu to AppContext for screen navigation
+    appContext.menu = menu;
     
     // Initialize dynamic timezone menus
     initializeAllMenus(&appContext);
@@ -174,6 +194,16 @@ void setup() {
 }
 
 void loop() {
+    static unsigned long lastWebUpdate = 0;
+    unsigned long now = millis();
+    
     inputManager.update();
+    temperatureSensor.update();
     screensManager.update();
+    
+    // Broadcast state to web every 500ms (ensures web stays in sync with device)
+    if (appContext.webServerService && now - lastWebUpdate >= 500) {
+        appContext.webServerService->broadcastScreenState();
+        lastWebUpdate = now;
+    }
 }

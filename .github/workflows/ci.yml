@@ -1,0 +1,31 @@
+name: Firmware CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install PlatformIO
+        run: pip install platformio==6.2.0
+
+      - name: Build ESP32 firmware
+        working-directory: firmware
+        run: pio run -e esp32
+
+      - name: Run native tests
+        working-directory: firmware
+        run: pio test -e native
+

@@ -4,11 +4,7 @@
 #include <freertos/task.h>
 
 WiFiResetController::WiFiResetController(AppContext* ctx)
-    : BaseController(ctx), _networkService(nullptr), _rebootService(nullptr), _view(nullptr), _onCancelButton(true) {}
-
-void WiFiResetController::begin() {
-    beginImpl();
-}
+    : ConfirmController(ctx), _networkService(nullptr), _rebootService(nullptr), _view(nullptr) {}
 
 void WiFiResetController::beginImpl() {
     initializeInputManager();
@@ -18,25 +14,21 @@ void WiFiResetController::beginImpl() {
         if (!_rebootService) _rebootService = ctx->rebootService;
         if (!_view) _view = ctx->wifiResetView;
     }
-    _onCancelButton = true;
+    resetConfirmation();
     _view->start();
 }
 
 bool WiFiResetController::update(bool forceRedraw) {
     IInputManager* inputManager = getInputManager();
     bool redraw = forceRedraw;
-    const auto encoderDirection = inputManager->getEncoderDirection();
-    if (encoderDirection != IInputManager::EncoderDirection::None) {
-        _onCancelButton = !_onCancelButton;
+    if (handleConfirmationInput(inputManager)) {
         redraw = true;
     }
     if (redraw) {
-        const char* buttons[] = {"Confirmer", "Annuler"};
-        _view->drawButtons(buttons, 2, _onCancelButton ? 1 : 0);
-        _view->sendBuffer();
+        flushDisplay();
     }
     if (inputManager->isButtonPressed()) {
-        if (_onCancelButton) {
+        if (isCancelSelected()) {
             return false;
         }
         _networkService->resetSettings();
@@ -46,4 +38,8 @@ bool WiFiResetController::update(bool forceRedraw) {
         vTaskDelay(pdMS_TO_TICKS(2000));
     }
     return true;
+}
+
+void WiFiResetController::drawConfirmation(bool onCancel) {
+    _view->drawButtons(onCancel);
 }

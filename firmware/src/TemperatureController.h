@@ -8,10 +8,10 @@ class TemperatureController : public ITemperatureController {
 public:
     TemperatureController(const gpio_num_t heaterPin, const gpio_num_t coolerPin, const gpio_num_t proofingLedPin, const gpio_num_t coolingLedPin);
     void setStorage(services::IStorage* storage);
-    void setDefaultLimits(int8_t lower, int8_t higher);
 
     void begin() override;
     void setMode(Mode mode) override;
+    void reloadSettings() override;
     void update(float currentTemp) override;
     Mode getMode() const override;
 

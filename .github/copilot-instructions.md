@@ -24,16 +24,25 @@ ProofingChamber2 is an ESP32-based temperature controller for a bread proofing c
 1. **DisplayManager**: Manages the OLED display using U8G2 library
 2. **TemperatureController**: Controls heating and cooling relays based on temperature readings
 3. **InputManager**: Handles rotary encoder and button input
-4. **ScreensManager**: Manages screen transitions and active screen
-5. **Storage**: Static class for Preferences-based storage operations (read/write configuration to NVS)
-6. **DS18B20Manager**: Manages DS18B20 temperature sensor
+4. **ScreensManager**: Manages controller transitions and the active controller
+5. **services::PreferencesStorage**: Preferences-based NVS storage
+6. **DS18B20Manager**: Temperature sensor polling, exposed through `ITemperatureSensor`
+7. **AppContext**: Dependency container passed to controllers and services
+8. **MenuActions / MenuItems**: Menu actions and the static menu tree
+9. **services::WebServerService**: read-only HTTP status page and WebSocket state stream
 
 ### Design Patterns
 
-- **Screen-based architecture**: All UI screens inherit from `Screen` base class
+- **Controller/View split**: `BaseController` implementations hold screen logic and
+  navigation; `IBaseView` implementations own drawing. Views are created once in
+  `main.cpp` and reached through `AppContext`.
 - **Manager pattern**: Dedicated managers for display, input, screens, and temperature control
-- **Static utility class**: Storage class provides static methods for file operations
-- **Composition**: Main objects are composed in `main.cpp` and passed to screens as needed
+- **Interface/implementation split**: `IStorage` is implemented by `PreferencesStorage`
+- **Composition**: Objects are composed in `main.cpp`, published through a global
+  `AppContext`, and passed to controllers by pointer
+
+> See `CODE_REVIEW.md` in the repository root for known defects and refactoring
+> opportunities before making large changes.
 
 ## Coding Conventions
 
@@ -41,8 +50,9 @@ ProofingChamber2 is an ESP32-based temperature controller for a bread proofing c
 
 - Header guards: Use `#pragma once` for new files
 - Header/implementation pairs: Each class has a `.h` and `.cpp` file
-- Screen classes: Located in `src/screens/` directory
+- Controllers: `src/screens/controllers/`; Views: `src/screens/views/`
 - Manager classes: Located in `src/` root directory
+- Generated data: `src/Timezones.h` is generated at build time; never edit it by hand
 
 ### Naming Conventions
 
@@ -58,7 +68,7 @@ ProofingChamber2 is an ESP32-based temperature controller for a bread proofing c
 - Use `const uint8_t` for pin definitions in constructors
 - Prefer references (`&`) for object parameters to avoid copying
 - Use enum classes or enums within classes for type safety
-- Use static class methods for utility functions (see `Storage` class)
+- Use instance methods on injected services rather than introducing new static utility classes
 
 ### Memory Management
 
@@ -75,14 +85,16 @@ ProofingChamber2 is an ESP32-based temperature controller for a bread proofing c
 ## Pin Definitions
 
 Current pin assignments (defined in `main.cpp`):
-- DS18B20_PIN: 0
-- COOLING_RELAY_PIN: 1
-- HEATING_RELAY_PIN: 2
-- ENCODER_CLK: 3
-- ENCODER_DT: 4
-- ENCODER_SW: 10
+- DS18B20_PIN: 20
+- COOLING_RELAY_PIN: 2
+- HEATING_RELAY_PIN: 1
+- ENCODER_CLK: 6
+- ENCODER_DT: 7
+- ENCODER_SW: 5
+- PROOFING_LED_PIN: 10
+- COOLING_LED_PIN: 21
 
-Note: The OLED display uses hardware I2C with default ESP32-C3 pins (typically GPIO8 for SDA and GPIO9 for SCL)
+Note: The OLED display uses hardware I2C with default ESP32-C3 pins (GPIO8 SDA, GPIO9 SCL)
 
 ## Build and Development
 
@@ -108,40 +120,43 @@ pio device monitor
 
 ### Testing
 
-- This is an embedded project without automated tests
-- Testing is done manually on hardware
+- Native unit tests live in `test/test_review` and run with `pio test -e native`
+- CI runs the ESP32 build and the native tests on every push/PR
+- Hardware behavior is still verified manually on the device
 - Verify functionality through serial debug output when DEBUG is enabled
 
 ## Screen Development
 
 When creating new screens:
 
-1. Inherit from `Screen` base class
-2. Implement required virtual methods
-3. Accept `DisplayManager*` and `InputManager*` in constructor
-4. Create both `.h` and `.cpp` files in `src/screens/` directory
-5. Add screen to `ScreensManager` in `main.cpp`
-6. Wire up screen transitions via `setNextScreen()` or menu actions
+1. Inherit from `BaseController`
+2. Implement `beginImpl()` and `update(bool forceRedraw)`
+3. Get dependencies from `getContext()`; do not add constructor parameters
+4. Create a companion view in `src/screens/views/` when drawing is non-trivial
+5. Add `.h`/`.cpp` files and a static instance in `main.cpp`
+6. Wire navigation via `setNextScreen()` or a `MenuActions` helper
+7. Return `false` from `update()` when the screen is finished
 
 ## Storage/Persistence
 
-- **Backend**: ESP32 NVS (Preferences) via the static `Storage` class
-- **Keys, not paths**: Use preference keys directly (e.g., `h_lower`, `h_upper`, `c_lower`, `c_upper`, `timezone`) — no path-to-key mapping
+- **Backend**: ESP32 NVS (Preferences) via `services::PreferencesStorage`
+- **Keys, not paths**: Use preference keys directly (e.g., `h_lower`, `h_upper`, `c_lower`, `c_upper`, `timezone`, `tz_name`) — no path-to-key mapping
 - **Constants**: Define keys and defaults in `src/StorageConstants.h` using `static constexpr` (e.g., `HOT_LOWER_LIMIT_KEY`, `HOT_LOWER_LIMIT_DEFAULT`)
-- **Interface & DI**: Access storage through `services::IStorage` for decoupling and testability; the concrete `services::StorageAdapter` forwards to `Storage`
+- **Interface & DI**: Access storage through `services::IStorage` for decoupling and testability; the concrete `services::PreferencesStorage` implements it
 - **Initialization**: Call `begin()` once at startup before any read/write
-- **Static Storage API**: `getInt(key, default)`, `setInt(key, value)`, `getFloat(key, default)`, `setFloat(key, value)`, `getCharArray(key, buffer, size, default)`, `setCharArray(key, value)`
 - **IStorage interface API**: `getInt(key, default)`, `setInt(key, value)`, `getFloat(key, default)`, `setFloat(key, value)`, `getCharArray(key, buffer, size, default)`, `setCharArray(key, value)`
 - **Defaults**: Always provide sensible defaults on reads; writes return `true/false` for success
-- **Null Object**: `services::NullStorage` provides a safe no-op implementation for testing or uninitialized contexts
+- **Failure mode**: There is no `NullStorage` implementation; `PreferencesStorage` returns the
+  supplied defaults while uninitialized. `TemperatureController` also falls back
+  to `StorageConstants.h` defaults when no storage pointer is set.
 
 Example usage:
 
 ```cpp
 // Initialization (main.cpp)
-services::StorageAdapter storageAdapter;
-storageAdapter.begin();
-appContext.storage = &storageAdapter;
+services::PreferencesStorage preferencesStorage;
+preferencesStorage.begin();
+appContext.storage = &preferencesStorage;
 
 // Reading values
 int hotLower = appContext.storage->getInt(storage::keys::HOT_LOWER_LIMIT_KEY, storage::defaults::HOT_LOWER_LIMIT_DEFAULT);
@@ -153,18 +168,17 @@ bool ok = appContext.storage->setInt(storage::keys::HOT_UPPER_LIMIT_KEY, 32);
 // Reading timezone string via IStorage
 char tz[64];
 appContext.storage->getCharArray(storage::keys::TIMEZONE_KEY, tz, sizeof(tz), storage::defaults::TIMEZONE_DEFAULT);
-
-// Or, using static Storage directly
-Storage::getCharArray(storage::keys::TIMEZONE_KEY, tz, sizeof(tz), storage::defaults::TIMEZONE_DEFAULT);
 ```
 
 ## Display Guidelines
 
 - Display resolution: 128x64 pixels
 - Use `DisplayManager` wrapper methods instead of direct U8G2 calls
-- Common UI elements: `drawTitle()`, `drawButton()`, `drawButtons()`
+- Common UI elements: `drawTitle()`, `drawButtons()`
 - Always call `clearBuffer()` before drawing and `sendBuffer()` after
 - Font management: Set font before drawing text
+- Prefer the `IDisplayManager` interface in new code; `Graph::draw()` still takes a
+  raw `U8G2*` and is a known abstraction leak
 
 ## Temperature Control
 
@@ -176,7 +190,7 @@ Storage::getCharArray(storage::keys::TIMEZONE_KEY, tz, sizeof(tz), storage::defa
 ## Common Pitfalls
 
 - Don't forget to call `begin()` on managers during setup
-- Always initialize Storage before using it
+- Always initialize `PreferencesStorage` before using it
 - Remember that ESP32-C3 has limited GPIO pins - plan pin assignments carefully
 - Be careful with blocking operations in loop() - keep it responsive
 - WiFiManager may block during configuration - handle appropriately

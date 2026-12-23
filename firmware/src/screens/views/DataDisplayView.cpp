@@ -2,18 +2,18 @@
 
 void DataDisplayView::start() {
     reset();
-    clear();
+    _display->clear();
     drawTitle();
     drawButtons();
 }
 
 void DataDisplayView::drawTitle() {
     const char* title = "Debug";
-    IBaseView::drawTitle(title);
+    _display->drawTitle(title);
 }
 void DataDisplayView::drawButtons() {
     const char* buttons[] = { "Retour" };
-    IBaseView::drawButtons(buttons, 1, 0);
+    _display->drawButtons(buttons, 1, 0);
 }
 
 void DataDisplayView::reset() {
@@ -46,19 +46,7 @@ bool DataDisplayView::drawTemperature(float temperatureC) {
         return false; // No significant change, skip redraw
     }
     _lastTemperature = temperatureC;
-    char tempBuffer[7] = {'\0'};
-    snprintf(tempBuffer, sizeof(tempBuffer), "%.1f°C", temperatureC);
-    _display->setFont(u8g2_font_t0_11_tf);
-    const uint8_t tempWidth = _display->getUTF8Width("99.9°C");
-    const uint8_t tempHeight = _display->getAscent() - _display->getDescent();
-    const uint8_t tempX = (_display->getDisplayWidth() - tempWidth) / 2;
-    const uint8_t tempY = 49;
-
-    _display->setDrawColor(0);
-    _display->drawBox(tempX, tempY - _display->getAscent(), tempWidth, tempHeight);
-    _display->setDrawColor(1);
-
-    _display->drawUTF8(tempX, tempY, tempBuffer);
+    drawTemperatureValue(temperatureC, 49, TextAlign::Center, "°C", "99.9°C");
     return true;
 }
 
