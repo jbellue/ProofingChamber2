@@ -70,7 +70,16 @@
         }
       },
       "diff_pair_dimensions": [],
-      "drc_exclusions": [],
+      "drc_exclusions": [
+        [
+          "courtyards_overlap|232532500|120505000|ab7551b9-d612-4caf-a41a-a565751f533d|dee17f16-1ddc-443d-a93e-db3cd2a28965",
+          ""
+        ],
+        [
+          "courtyards_overlap|232532500|130505000|97a49e32-4926-44d6-b22e-22e05b847e00|dee17f16-1ddc-443d-a93e-db3cd2a28965",
+          ""
+        ]
+      ],
       "meta": {
         "version": 2
       },
@@ -115,8 +124,8 @@
         "pth_inside_courtyard": "ignore",
         "shorting_items": "error",
         "silk_edge_clearance": "warning",
-        "silk_over_copper": "warning",
-        "silk_overlap": "warning",
+        "silk_over_copper": "ignore",
+        "silk_overlap": "ignore",
         "skew_out_of_range": "error",
         "solder_mask_bridge": "error",
         "starved_thermal": "error",
@@ -557,7 +566,7 @@
       "plot": "",
       "pos_files": "",
       "specctra_dsn": "",
-      "step": "",
+      "step": "proofingChamber.step",
       "svg": "",
       "vrml": ""
     },
@@ -689,7 +698,7 @@
         "uuid": "1c39e677-b9ff-4525-82ac-cc106e538deb"
       }
     ],
-    "used_designators": "",
+    "used_designators": "#PWR12-14,J2-4",
     "variants": []
   },
   "sheets": [
