@@ -6,13 +6,6 @@ void DisplayManager::begin() {
     _display.begin();
 }
 
-void DisplayManager::update() {
-    _display.firstPage();
-    do {
-        // Draw the current page
-    } while (_display.nextPage());
-}
-
 void DisplayManager::clear() {
     _display.clear();
 }
@@ -21,12 +14,16 @@ void DisplayManager::clearBuffer() {
     _display.clearBuffer();
 }
 
-void DisplayManager::drawStr(uint8_t x, uint8_t y, const char* str) {
-    _display.drawUTF8(x, y, str);
-}
-
 void DisplayManager::drawBox(uint8_t x, uint8_t y, uint8_t w, uint8_t h) {
     _display.drawBox(x, y, w, h);
+}
+
+void DisplayManager::drawFrame(uint8_t x, uint8_t y, uint8_t w, uint8_t h) {
+    _display.drawFrame(x, y, w, h);
+}
+
+void DisplayManager::drawPixel(uint8_t x, uint8_t y) {
+    _display.drawPixel(x, y);
 }
 
 void DisplayManager::drawRBox(uint8_t x, uint8_t y, uint8_t w, uint8_t h, uint8_t r) {
@@ -47,10 +44,6 @@ uint8_t DisplayManager::getStrWidth(const char* str) {
 
 uint8_t DisplayManager::getUTF8Width(const char* str) {
     return _display.getUTF8Width(str);
-}
-
-uint8_t DisplayManager::getWidth() {
-    return _display.getWidth();
 }
 
 uint8_t DisplayManager::getAscent() {
@@ -137,34 +130,37 @@ uint8_t DisplayManager::drawTitle(const char* title, const uint8_t y) {
 
 
 void DisplayManager::drawButtons(const char* buttonTexts[], uint8_t buttonCount, int8_t selectedButton) {
+    if (buttonCount == 0) {
+        return;
+    }
     setFont(u8g2_font_t0_11_tf);
     const uint8_t padding = 3;
     const uint8_t screenHeight = getDisplayHeight();
     const uint8_t screenWidth = getDisplayWidth();
     const uint8_t buttonsY = screenHeight - padding;
     const uint8_t buttonHeight = 13;
+    const uint8_t sidePadding = 7;
+    const uint8_t buttonAreaWidth = screenWidth / buttonCount;
+
     setDrawColor(0);
     drawBox(0, screenHeight - buttonHeight, screenWidth, buttonHeight);
-    if (buttonCount == 1) {
-        const uint8_t sidePadding = 7;
-        uint8_t textWidth = getUTF8Width(buttonTexts[0]);
-        uint8_t buttonWidth = textWidth + 2 * sidePadding;
-        uint8_t buttonX = (screenWidth - buttonWidth) / 2;
+
+    for (uint8_t i = 0; i < buttonCount; ++i) {
+        const uint8_t areaX = i * buttonAreaWidth;
+        const uint8_t textWidth = getUTF8Width(buttonTexts[i]);
+        const uint8_t textX = areaX + (buttonAreaWidth - textWidth) / 2;
+
         setDrawColor(1);
-        drawUTF8(buttonX + sidePadding, buttonsY, buttonTexts[0]);
-        if (selectedButton == 0) {
+        drawUTF8(textX, buttonsY, buttonTexts[i]);
+
+        if (selectedButton == i) {
             setDrawColor(2);
-            drawRBox(buttonX, screenHeight - buttonHeight, buttonWidth, buttonHeight, 1);
-        }
-    } else {
-        uint8_t buttonAreaWidth = screenWidth / buttonCount;
-        for (uint8_t i = 0; i < buttonCount; ++i) {
-            setDrawColor(1);
-            uint8_t textWidth = getUTF8Width(buttonTexts[i]);
-            drawUTF8(i * buttonAreaWidth + (buttonAreaWidth - textWidth) / 2, buttonsY, buttonTexts[i]);
-            if (selectedButton == i) {
-                setDrawColor(2);
-                drawRBox(i * buttonAreaWidth, screenHeight - buttonHeight, buttonAreaWidth, buttonHeight, 1);
+            if (buttonCount == 1) {
+                drawRBox(textX - sidePadding, screenHeight - buttonHeight,
+                         textWidth + 2 * sidePadding, buttonHeight, 1);
+            } else {
+                drawRBox(areaX, screenHeight - buttonHeight,
+                         buttonAreaWidth, buttonHeight, 1);
             }
         }
     }

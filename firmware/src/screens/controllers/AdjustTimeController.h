@@ -19,7 +19,6 @@ public:
     void beginImpl() override;
     void prepare(const char* title, CoolingController* coolingController, BaseController* menuScreen, const SimpleTime& startTime, TimeMode mode);
     bool update(bool forceRedraw = false) override;
-    struct tm getTime() const;
 private:
     enum class SelectedItem {
         Hours,

@@ -6,6 +6,8 @@ This directory contains the timezone database and generation scripts for the Pro
 
 The timezone list is now automatically generated from the [posix_tz_db](https://github.com/nayarsystems/posix_tz_db) repository, which provides a comprehensive database of POSIX timezone strings.
 
+The POSIX strings themselves are generated upstream by `posix_tz_db/gen-tz.py` from the system zoneinfo data. This project only consumes the checked-in `zones.json` and regenerates the C++ header; it never edits the POSIX rules by hand. Several zones share the same POSIX rule set, so the UI also stores a continent/city id (`tz_name`) to identify the selected entry unambiguously.
+
 The generator uses zones.json and creates a **single flat array** of all timezones with continent information embedded in each entry. Much simpler than the old multi-array approach!
 
 ## Files

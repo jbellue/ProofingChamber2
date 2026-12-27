@@ -1,6 +1,20 @@
 # Proofing Chamber
 
-A smart temperature-controlled proofing chamber controller, built with ESP32-C3 and a 128x64 OLED display.
+A smart temperature-controlled proofing chamber controller, built with ESP32-C3 and a 128x64 OLED display, with both physical controls and a web interface.
+
+## Interfaces
+
+### Physical Interface
+- **Display**: SH1106 128x64 OLED (I2C interface)
+- **Input**: Rotary encoder with push-button switch for menu navigation
+- **LEDs**: Visual indicators for heating (GPIO 10) and cooling (GPIO 21) modes
+
+### Web Interface
+- **Access**: Browser-based status page accessible on local network
+- **Features**: Live temperature, mode, screen and timer display (read-only)
+- **Documentation**: See [WEB_INTERFACE.md](WEB_INTERFACE.md)
+
+The web page only observes the device; all controls remain on the physical interface.
 
 ## Hardware
 
@@ -11,24 +25,26 @@ A smart temperature-controlled proofing chamber controller, built with ESP32-C3 
 - **Temperature Sensor**: DS18B20 (1-Wire protocol)
 - **Rotary Encoder**: With push-button switch for menu navigation
 - **Relays**: 
-  - Heating relay (GPIO 2)
-  - Cooling relay (GPIO 1)
+  - Heating relay (GPIO 1)
+  - Cooling relay (GPIO 2)
 - **LEDs**:
-  - Proofing LED (GPIO 6) - indicates heating mode
-  - Cooling LED (GPIO 5) - indicates cooling mode
+  - Proofing LED (GPIO 10) - indicates heating mode
+  - Cooling LED (GPIO 21) - indicates cooling mode
 
 ### Wiring Diagram
 
+Pins below match the definitions at the top of `src/main.cpp`.
+
 ```
 ESP32-C3
-├── GPIO 0  → DS18B20 (1-Wire)
-├── GPIO 1  → Cooling Relay
-├── GPIO 2  → Heating Relay
-├── GPIO 3  → Rotary Encoder CLK
-├── GPIO 4  → Rotary Encoder DT
-├── GPIO 5  → Cooling LED (cathode to GND)
-├── GPIO 6  → Proofing LED (cathode to GND)
-├── GPIO 10 → Rotary Encoder SW
+├── GPIO 20 → DS18B20 (1-Wire)
+├── GPIO 1  → Heating Relay
+├── GPIO 2  → Cooling Relay
+├── GPIO 6  → Rotary Encoder CLK
+├── GPIO 7  → Rotary Encoder DT
+├── GPIO 5  → Rotary Encoder SW
+├── GPIO 10 → Proofing LED (cathode to GND)
+├── GPIO 21 → Cooling LED (cathode to GND)
 ├── SDA (GPIO 8)  → SH1106 OLED SDA
 ├── SCL (GPIO 9)  → SH1106 OLED SCL
 └── GND → All grounds connected
@@ -82,17 +98,22 @@ Preference Keys:
   - c_lower
   - c_upper
   - timezone
+  - tz_name
 ```
 
 Default values:
-- **Heating**: Range 28-35°C
+- **Heating**: Range 23-32°C
 - **Cooling**: Range 2-7°C
 
 ### Network Features
 
 - WiFi Manager for easy WiFi configuration
-- NTP time synchronization (Europe/Paris timezone)
+- NTP time synchronization (configurable timezone)
 - WiFi reset option available in advanced settings
+- **Web Interface**: Read-only status page on port 80
+  - Real-time temperature, mode, screen and timer display
+  - Does not change device state
+  - See [WEB_INTERFACE.md](WEB_INTERFACE.md) for details
 
 ## Installation & Setup
 
@@ -171,5 +192,17 @@ Hardware (ESP32 Peripherals)
 - `ProofingController` - Heating mode logic
 - `CoolingController` - Cooling mode logic
 - `TemperatureController` - Relay control & hysteresis
-- `StorageAdapter` - Persistent settings
+- `services::PreferencesStorage` - Persistent settings (`IStorage` implementation)
 - `NetworkService` - WiFi & NTP
+- `DS18B20Manager` - Temperature sensor polling (`ITemperatureSensor`)
+
+### Testing
+
+- `pio run -e esp32` builds the firmware
+- `pio test -e native` runs the host-side unit tests in `test/test_review`
+- CI runs both on every push and pull request
+- Hardware behavior is verified manually on the device; keep the serial monitor
+  open with `pio device monitor` when testing relays, the encoder and the OLED.
+
+The PlatformIO platform is pinned to `espressif32@6.12.0` (Arduino core 2.0.17).
+The timezone header is generated from the `posix_tz_db` submodule at build time.

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../BaseController.h"
+#include "../ConfirmController.h"
 #include "../../AppContextDecl.h"
 
 // Forward declarations
@@ -8,7 +8,7 @@ class IDisplayManager;
 class ConfirmTimezoneView;
 class IInputManager;
 
-class ConfirmTimezoneController : public BaseController {
+class ConfirmTimezoneController : public ConfirmController {
 public:
     ConfirmTimezoneController(AppContext* ctx);
     bool update(bool forceRedraw = false) override;
@@ -18,10 +18,10 @@ public:
 
 private:
     ConfirmTimezoneView* _view;
-    bool _onCancelButton = true;
     const char* _timezoneDisplayName = nullptr;
     const char* _timezonePosixString = nullptr;
     const char* _timezoneContinentName = nullptr;
 
     void beginImpl() override;
+    void drawConfirmation(bool onCancel) override;
 };

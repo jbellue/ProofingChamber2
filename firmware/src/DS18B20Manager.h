@@ -2,14 +2,15 @@
 
 #include <OneWire.h>
 #include <DallasTemperature.h>
+#include "ITemperatureSensor.h"
 
-class DS18B20Manager {
+class DS18B20Manager : public ITemperatureSensor {
 public:
     DS18B20Manager(const gpio_num_t oneWirePin);
-    void begin();
-    void update();
-    float getTemperature() const;
-    void setSlowPolling(bool slowPolling);
+    void begin() override;
+    void update() override;
+    float getTemperature() const override;
+    void setSlowPolling(bool slowPolling) override;
     void startPolling();
     void stopPolling();
 

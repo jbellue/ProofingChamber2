@@ -3,7 +3,8 @@
 
 class WiFiResetView : public IBaseView {
 public:
-    explicit WiFiResetView(DisplayManager* display) : IBaseView(display) {}
+    explicit WiFiResetView(IDisplayManager* display) : IBaseView(display) {}
     void showResetMessage();
     void start();
+    void drawButtons(bool onCancelSelected);
 };

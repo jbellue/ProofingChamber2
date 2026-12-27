@@ -4,7 +4,7 @@
 
 class DataDisplayView : public IBaseView {
 public:
-    explicit DataDisplayView(DisplayManager* display) : IBaseView(display) {}
+    explicit DataDisplayView(IDisplayManager* display) : IBaseView(display) {}
     void start();
     void reset();
     bool drawTemperature(float temperatureC);

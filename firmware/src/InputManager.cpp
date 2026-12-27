@@ -2,12 +2,18 @@
 #include "DebugUtils.h"
 #include <esp_timer.h>
 #include <driver/gpio.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/task.h>
 
-InputManager::InputManager(const gpio_num_t clkPin, gpio_num_t dtPin, gpio_num_t swPin, gpio_num_t ds18b20Pin) :
-        _encoder(clkPin, dtPin, RotaryEncoder::LatchMode::FOUR3), _encoderClk(clkPin),
-        _encoderDt(dtPin), _encoderSWPin(swPin), _buttonPressed(false),
-        _lastButtonState(1), _buttonState(1), _lastDebounceTime(0), _ds18b20Manager(ds18b20Pin),
-        _initialized(false), _lastEncoderPosition(0), _pendingSteps(0), _buttonIrq(false), _lastRawButtonReading(1)
+InputManager::InputManager(const gpio_num_t clkPin, gpio_num_t dtPin, gpio_num_t swPin) :
+        // The EC11E has four quadrature transitions per detent, with both
+        // switches open at rest (state 3). FOUR3 counts one step per detent.
+        _encoder(clkPin, dtPin, RotaryEncoder::LatchMode::FOUR3),
+        _encoderSWPin(swPin),
+        _encoderClk(clkPin), _encoderDt(dtPin),
+        _buttonIrq(false), _lastRawButtonReading(1), _buttonState(1),
+        _initialized(false), _lastDebounceTime(0), _lastEncoderPosition(0),
+        _pendingSteps(0), _buttonPressed(false)
 {
     _encoder.setPosition(0);
 }
@@ -21,34 +27,60 @@ void InputManager::resetEncoderPosition() {
 
 void InputManager::begin() {
     if (!_initialized) {
-        initialiseEncoderISR();
-        _ds18b20Manager.begin();
-        _ds18b20Manager.setSlowPolling(true);
-        _ds18b20Manager.startPolling();
+        initialiseInputHardware();
         _initialized = true;
+        _encoder.tick();
+        resetEncoderPosition();
+
+        // Poll at a fixed 2 ms period so menu animation and display writes do
+        // not delay quadrature sampling. Priority 2 is above the Arduino loop
+        // task, but the task only reads two GPIOs and runs briefly.
+        if (xTaskCreate(encoderTask, "encoder", 2048, this, 2, nullptr) != pdPASS) {
+            DEBUG_PRINTLN("Failed to create encoder task");
+        }
+        return;
     }
+    _encoder.tick();
     resetEncoderPosition();
 }
 
-void InputManager::initialiseEncoderISR()
+void InputManager::encoderTask(void* arg) {
+    auto* self = static_cast<InputManager*>(arg);
+    const TickType_t period = pdMS_TO_TICKS(2);
+    TickType_t lastWake = xTaskGetTickCount();
+    for (;;) {
+        self->_encoder.tick();
+        vTaskDelayUntil(&lastWake, period);
+    }
+}
+
+void InputManager::initialiseInputHardware()
 {
-    // Configure encoder pins using ESP-IDF for fast ISR reads
-    gpio_config_t cfg = {
-        .pin_bit_mask = (1ULL << _encoderClk) | (1ULL << _encoderDt) | (1ULL << _encoderSWPin),
+    // Encoder channels are polled; only the push button uses an interrupt.
+    gpio_config_t encoderCfg = {
+        .pin_bit_mask = (1ULL << _encoderClk) | (1ULL << _encoderDt),
+        .mode = GPIO_MODE_INPUT,
+        .pull_up_en = GPIO_PULLUP_ENABLE,
+        .pull_down_en = GPIO_PULLDOWN_DISABLE,
+        .intr_type = GPIO_INTR_DISABLE
+    };
+    gpio_config(&encoderCfg);
+
+    gpio_config_t buttonCfg = {
+        .pin_bit_mask = (1ULL << _encoderSWPin),
         .mode = GPIO_MODE_INPUT,
         .pull_up_en = GPIO_PULLUP_ENABLE,
         .pull_down_en = GPIO_PULLDOWN_DISABLE,
         .intr_type = GPIO_INTR_ANYEDGE
     };
-    gpio_config(&cfg);
+    gpio_config(&buttonCfg);
     gpio_install_isr_service(0);
-    // Register handlers with context
-    gpio_isr_handler_add(_encoderClk, InputManager::isrEncoder, this);
-    gpio_isr_handler_add(_encoderDt, InputManager::isrEncoder, this);
     gpio_isr_handler_add(_encoderSWPin, InputManager::isrButton, this);
 }
 
 void InputManager::update() {
+    // The encoder is sampled by encoderTask(); only read the accumulated
+    // position here so menu animation cannot cause missed steps.
     const long pos = _encoder.getPosition();
     const long delta = pos - _lastEncoderPosition;
     if (delta != 0) {
@@ -69,10 +101,7 @@ void InputManager::update() {
                 _buttonPressed = true;
             }
         }
-        _lastButtonState = _lastRawButtonReading;
     }
-
-    _ds18b20Manager.update();
 }
 
 IInputManager::EncoderDirection InputManager::getEncoderDirection() {
@@ -91,13 +120,6 @@ int InputManager::getPendingSteps() const {
     return _pendingSteps >= 0 ? _pendingSteps : -_pendingSteps;
 }
 
-void IRAM_ATTR InputManager::isrEncoder(void* arg) {
-    auto* self = static_cast<InputManager*>(arg);
-    const int s1 = gpio_get_level(self->_encoderClk);
-    const int s2 = gpio_get_level(self->_encoderDt);
-    self->_encoder.tick(s1, s2);
-}
-
 void IRAM_ATTR InputManager::isrButton(void* arg) {
     auto* self = static_cast<InputManager*>(arg);
     self->_lastRawButtonReading = gpio_get_level(self->_encoderSWPin);
@@ -110,13 +132,4 @@ bool InputManager::isButtonPressed() {
         return true;
     }
     return false;
-}
-
-
-void InputManager::slowTemperaturePolling(bool slowPolling) {
-    _ds18b20Manager.setSlowPolling(slowPolling);
-}
-
-float InputManager::getTemperature() const {
-    return _ds18b20Manager.getTemperature();
 }

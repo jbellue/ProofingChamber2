@@ -73,6 +73,11 @@ void Menu::beginImpl() {
     _itemBaseY = _selectionCenterY + _menuItemYOffset - SELECTION_POSITION * MENU_ITEM_HEIGHT;
     
     // Initialize scroll to position first item at SELECTION_POSITION
+    resetScrollToSelection();
+}
+
+// Position the selected item at the fixed selection row.
+void Menu::resetScrollToSelection() {
     _targetScrollOffset = static_cast<float>(_menuIndex) - SELECTION_POSITION;
     _scrollOffsetFloat = _targetScrollOffset;
     _scrollOffset = static_cast<int16_t>(floorf(_scrollOffsetFloat));
@@ -89,7 +94,7 @@ bool Menu::update(bool forceRedraw) {
     // Always consume and process ALL encoder input to ensure no steps are missed
     // Query how many steps are pending and consume exactly that many
     bool indexChanged = false;
-    if (inputManager) {
+    if (inputManager && _currentMenuSize > 0) {
         const int pendingSteps = inputManager->getPendingSteps();
         // Limit steps to prevent runaway processing if InputManager malfunctions
         const int stepsToProcess = pendingSteps < MAX_ENCODER_STEPS_PER_UPDATE ? pendingSteps : MAX_ENCODER_STEPS_PER_UPDATE;
@@ -243,6 +248,9 @@ void Menu::drawMenu() {
 }
 
 uint8_t Menu::getCurrentMenuSize() const {
+    if (!_currentMenu) {
+        return 0;
+    }
     uint8_t size = 0;
     while (_currentMenu[size].name != nullptr) size++;
     return size;
@@ -254,10 +262,7 @@ bool Menu::handleMenuSelection() {
         _currentMenu = selectedItem->subMenu;
         _menuIndex = 0;
         _currentMenuSize = getCurrentMenuSize();
-        // Initialize scroll to position first item at SELECTION_POSITION
-        _targetScrollOffset = static_cast<float>(_menuIndex) - SELECTION_POSITION;
-        _scrollOffsetFloat = _targetScrollOffset;
-        _scrollOffset = static_cast<int16_t>(floorf(_scrollOffsetFloat));
+        resetScrollToSelection();
         drawMenu();
         DEBUG_PRINTLN("Submenu selected");
     } else if (selectedItem->action != nullptr && _menuActions != nullptr) {
@@ -274,8 +279,6 @@ void Menu::setCurrentMenu(MenuItem* menu) {
     _menuIndex = 0;
     _currentMenuSize = getCurrentMenuSize();
     // Initialize scroll to position first item at SELECTION_POSITION
-    _targetScrollOffset = static_cast<float>(_menuIndex) - SELECTION_POSITION;
-    _scrollOffsetFloat = _targetScrollOffset;
-    _scrollOffset = static_cast<int16_t>(floorf(_scrollOffsetFloat));
+    resetScrollToSelection();
     drawMenu();
 }

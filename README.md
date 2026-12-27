@@ -5,20 +5,25 @@ A smart, temperature-controlled proofing chamber project.
 ## Repository Structure
 
 - firmware/ — ESP32 firmware (PlatformIO)
-- hardware/ — KiCad designs and vendor references
-  - boards/ — device PCB projects
-  - libraries/ — project symbols/footprints
-  - docs/ — exports (PDFs, BOMs)
-  - third_party/ — external references (git submodules)
+- hardware/ — KiCad design and vendor references
+  - proofingChamber.kicad_* — schematic, PCB and project files
+  - third_party/ — external symbols, footprints and 3D models
+  - proofingChamber-backups/ — local KiCad backups (git-ignored)
+
+Note: `firmware/src/Timezones.h` is generated at build time and is not tracked.
+The generator reads `firmware/tools/posix_tz_db/zones.json`, which is a git
+submodule; initialize it before the first build.
 
 ## Quick Start
 
 ### Firmware
 
 1. Install PlatformIO (VS Code extension or CLI)
-2. Build from the firmware folder:
+2. Fetch the timezone data submodule (required for the generated header):
+3. Build from the firmware folder:
 
 ```
+git submodule update --init --recursive
 cd firmware
 pio run
 ```

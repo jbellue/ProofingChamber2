@@ -6,7 +6,7 @@
 
 class ProofingView : public IBaseView {
 public:
-    explicit ProofingView(DisplayManager* display) : IBaseView(display) {}
+    explicit ProofingView(IDisplayManager* display) : IBaseView(display) {}
     bool drawTime(const time_t diffSeconds);
     bool drawTemperature(const float currentTemp);
     bool drawIcons(OptionalBool iconState);
