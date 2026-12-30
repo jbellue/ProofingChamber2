@@ -89,6 +89,12 @@ Navigate with rotary encoder, select with push button:
      - Fuseau horaire (Timezone)
      - Redémarrer (Reboot)
 
+If the menu is left idle for 5 minutes, the chamber outputs are turned off
+and the device enters deep sleep. Press the encoder button to wake it; the
+device then restarts and returns to the menu. Turning the encoder cannot wake
+the ESP32-C3 from deep sleep because its CLK/DT lines are on GPIO6/7, which are
+not RTC-capable wake pins.
+
 ### Data Storage
 
 Settings are persisted to ESP32 NVS (Non-Volatile Storage) using the Preferences library:

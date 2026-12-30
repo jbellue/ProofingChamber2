@@ -1,6 +1,7 @@
 #pragma once
 
 #include <Arduino.h>
+#include <stdint.h>
 #include <functional>
 #include "../screens/BaseController.h"
 #include "../IDisplayManager.h"
@@ -71,9 +72,11 @@ private:
     
     // Input processing
     static constexpr uint8_t MAX_ENCODER_STEPS_PER_UPDATE = 20;  // Safety limit for encoder step processing loop
+    static constexpr uint32_t IDLE_SLEEP_TIMEOUT_MS = 5UL * 60UL * 1000UL;
 
     MenuActions* _menuActions;
     IDisplayManager* _display;
+    uint32_t _lastActivityMs = 0;
 
     // Helper functions
     void drawMenu();

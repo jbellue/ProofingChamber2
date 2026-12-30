@@ -2,6 +2,7 @@
 #include "Menu.h"
 #include "MenuItems.h"
 #include "screens/controllers/ProofingController.h"
+#include "services/SleepService.h"
 #include "icons.h"
 #include "screens/BaseController.h"
 #include <cmath>
@@ -35,6 +36,7 @@ void Menu::beginImpl() {
         _menuIndex = 0;
         _currentMenuSize = getCurrentMenuSize();
     }
+    _lastActivityMs = millis();
     initializeInputManager();
     // Late-bind context pointers
     AppContext* ctx = getContext();
@@ -87,6 +89,7 @@ void Menu::resetScrollToSelection() {
 bool Menu::update(bool forceRedraw) {
     IInputManager* inputManager = getInputManager();
     bool redraw = forceRedraw;
+    bool inputActivity = false;
     
     // Check if we're currently animating
     const bool isAnimating = fabsf(_targetScrollOffset - _scrollOffsetFloat) > ANIMATION_CONVERGENCE_THRESHOLD;
@@ -112,6 +115,7 @@ bool Menu::update(bool forceRedraw) {
                 _menuIndex = (_menuIndex - 1 + _currentMenuSize) % _currentMenuSize;
             }
             indexChanged = true;
+            inputActivity = true;
         }
     }
     
@@ -149,7 +153,17 @@ bool Menu::update(bool forceRedraw) {
 
     // Handle encoder button press
     if (inputManager && inputManager->isButtonPressed()) {
+        _lastActivityMs = millis();
         return handleMenuSelection();
+    }
+
+    if (inputActivity) {
+        _lastActivityMs = millis();
+    }
+
+    if (static_cast<uint32_t>(millis() - _lastActivityMs) >= IDLE_SLEEP_TIMEOUT_MS) {
+        DEBUG_PRINTLN("Menu: idle timeout, entering deep sleep");
+        services::enterDeepSleep(getContext());
     }
     
     return true;
