@@ -84,8 +84,9 @@ void InputManager::update() {
     const long pos = _encoder.getPosition();
     const long delta = pos - _lastEncoderPosition;
     if (delta != 0) {
-        // accumulate steps; positive for CW, negative for CCW
-        _pendingSteps += (int)delta;
+        // Negate the library position: on this board it counts down when the
+        // knob is turned clockwise. Keep positive pending steps for CW.
+        _pendingSteps -= (int)delta;
         _lastEncoderPosition = pos;
     }
 

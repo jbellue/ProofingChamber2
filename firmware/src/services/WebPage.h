@@ -1,6 +1,7 @@
 #pragma once
 
-// Read-only status page. All controls live on the physical interface.
+// Status page with the firmware upload form. Chamber controls live on the
+// physical interface.
 static const char kWebPageHtml[] = R"html(<!DOCTYPE html>
 <html lang="fr">
 <head>
@@ -40,6 +41,34 @@ static const char kWebPageHtml[] = R"html(<!DOCTYPE html>
         .connection.offline { background: #f8d7da; color: #721c24; }
         .timing { display: none; margin-top: 16px; padding: 14px; background: #f8f9fa; border-radius: 8px; line-height: 1.6; }
         .note { text-align: center; color: #fff; opacity: 0.9; margin-top: 20px; font-size: 0.9em; }
+        .ota { margin-top: 20px; }
+        .ota p { color: #666; font-size: 0.9em; line-height: 1.5; margin-bottom: 16px; }
+        .ota-controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+        .ota input[type="file"] {
+            flex: 1;
+            min-width: 220px;
+            padding: 10px;
+            border: 1px solid #d0d7de;
+            border-radius: 8px;
+            background: #f8f9fa;
+            color: #333;
+        }
+        .ota button {
+            padding: 10px 18px;
+            border: none;
+            border-radius: 8px;
+            background: #667eea;
+            color: #fff;
+            font-size: 1em;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .ota button:disabled { opacity: 0.6; cursor: wait; }
+        .ota .progress { height: 8px; margin-top: 16px; background: #e9ecef; border-radius: 4px; overflow: hidden; }
+        .ota .progress-bar { height: 100%; width: 0; background: #667eea; transition: width 0.2s ease; }
+        .ota-status { margin-top: 12px; font-size: 0.9em; min-height: 1.3em; }
+        .ota-status.error { color: #721c24; }
+        .ota-status.success { color: #155724; }
     </style>
 </head>
 <body>
@@ -60,17 +89,26 @@ static const char kWebPageHtml[] = R"html(<!DOCTYPE html>
                     <div class="status-label">Mode</div>
                     <div id="mode" class="status-value">--</div>
                 </div>
-                <div class="status-item">
-                    <div class="status-label">Écran</div>
-                    <div id="screen" class="status-value">--</div>
-                </div>
             </div>
             <div id="timingInfo" class="timing">
                 <div id="proofingTime"></div>
                 <div id="coolingTime"></div>
             </div>
         </div>
-        <p class="note">Interface de consultation. Les commandes se font sur l'appareil.</p>
+        <div class="card ota">
+            <h2>Mise à jour du firmware</h2>
+            <p>Envoyez un fichier <code>firmware.bin</code> compilé pour cette carte.
+               L'appareil redémarre à la fin du transfert. Ne coupez pas l'alimentation
+               pendant la mise à jour.</p>
+            <form id="otaForm" class="ota-controls">
+                <input type="file" id="otaFile" accept=".bin,application/octet-stream" required>
+                <button type="submit" id="otaButton">Mettre à jour</button>
+            </form>
+            <div class="progress"><div id="otaProgress" class="progress-bar"></div></div>
+            <div id="otaStatus" class="ota-status"></div>
+        </div>
+        <p class="note">Interface de consultation. Les réglages se font sur l'appareil,
+           la mise à jour du firmware est disponible ci-dessus.</p>
     </div>
     <script>
         let socket = null;
@@ -135,9 +173,6 @@ static const char kWebPageHtml[] = R"html(<!DOCTYPE html>
                 document.getElementById('mode').textContent =
                     data.mode.charAt(0).toUpperCase() + data.mode.slice(1);
             }
-            if (data.screenName !== undefined) {
-                document.getElementById('screen').textContent = data.screenName || '--';
-            }
             proofingStartTime = data.proofingStartTime || null;
             coolingEndTime = data.coolingEndTime || null;
             updateTiming();
@@ -162,6 +197,57 @@ static const char kWebPageHtml[] = R"html(<!DOCTYPE html>
                 setTimeout(connect, 2000);
             };
         }
+
+        const otaForm = document.getElementById('otaForm');
+        const otaFile = document.getElementById('otaFile');
+        const otaButton = document.getElementById('otaButton');
+        const otaProgress = document.getElementById('otaProgress');
+        const otaStatus = document.getElementById('otaStatus');
+
+        function setOtaStatus(text, kind) {
+            otaStatus.textContent = text;
+            otaStatus.className = 'ota-status' + (kind ? ' ' + kind : '');
+        }
+
+        otaForm.addEventListener('submit', (event) => {
+            event.preventDefault();
+            const file = otaFile.files[0];
+            if (!file) return;
+            if (!window.confirm(`Envoyer ${file.name} et redémarrer l'appareil ?`)) return;
+
+            const formData = new FormData();
+            formData.append('firmware', file);
+
+            const xhr = new XMLHttpRequest();
+            xhr.open('POST', '/update');
+            otaButton.disabled = true;
+            otaProgress.style.width = '0%';
+            setOtaStatus('Téléversement en cours…');
+
+            xhr.upload.addEventListener('progress', (e) => {
+                if (e.lengthComputable) {
+                    otaProgress.style.width = `${Math.round((e.loaded / e.total) * 100)}%`;
+                }
+            });
+            xhr.addEventListener('load', () => {
+                if (xhr.status === 200) {
+                    otaProgress.style.width = '100%';
+                    setOtaStatus('Firmware mis à jour. L\'appareil redémarre…', 'success');
+                    otaForm.reset();
+                    setTimeout(() => window.location.reload(), 6000);
+                } else {
+                    setOtaStatus(xhr.responseText || `Échec de la mise à jour (${xhr.status})`, 'error');
+                    otaButton.disabled = false;
+                    otaProgress.style.width = '0%';
+                }
+            });
+            xhr.addEventListener('error', () => {
+                setOtaStatus('Connexion interrompue pendant la mise à jour.', 'error');
+                otaButton.disabled = false;
+                otaProgress.style.width = '0%';
+            });
+            xhr.send(formData);
+        });
 
         connect();
     </script>

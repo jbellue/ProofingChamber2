@@ -11,10 +11,12 @@ A smart temperature-controlled proofing chamber controller, built with ESP32-C3 
 
 ### Web Interface
 - **Access**: Browser-based status page accessible on local network
-- **Features**: Live temperature, mode, screen and timer display (read-only)
+- **Features**: Live temperature, mode and timer display
+- **Firmware update**: Upload a `firmware.bin` from the browser
 - **Documentation**: See [WEB_INTERFACE.md](WEB_INTERFACE.md)
 
-The web page only observes the device; all controls remain on the physical interface.
+The web page observes the device, but chamber controls remain on the physical
+interface. The only web-side action is a firmware update.
 
 ## Hardware
 
@@ -110,9 +112,10 @@ Default values:
 - WiFi Manager for easy WiFi configuration
 - NTP time synchronization (configurable timezone)
 - WiFi reset option available in advanced settings
-- **Web Interface**: Read-only status page on port 80
-  - Real-time temperature, mode, screen and timer display
-  - Does not change device state
+- **Web Interface**: Status page on port 80
+  - Real-time temperature, mode and timer display
+  - Does not change chamber controls
+  - Browser-based firmware update (`POST /update`)
   - See [WEB_INTERFACE.md](WEB_INTERFACE.md) for details
 
 ## Installation & Setup

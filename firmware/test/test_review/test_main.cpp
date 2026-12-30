@@ -47,7 +47,6 @@ void test_web_state_json_contains_all_fields() {
     services::WebState state;
     state.temperature = 23.4f;
     state.mode = "heating";
-    state.screenName = "Proofing";
     state.proofingStartTime = 1767225600;
 
     char output[256];
@@ -55,7 +54,7 @@ void test_web_state_json_contains_all_fields() {
     TEST_ASSERT_GREATER_THAN(0, length);
     TEST_ASSERT_NOT_NULL(strstr(output, "\"temperature\":23.4"));
     TEST_ASSERT_NOT_NULL(strstr(output, "\"mode\":\"heating\""));
-    TEST_ASSERT_NOT_NULL(strstr(output, "\"screenName\":\"Proofing\""));
+    TEST_ASSERT_NULL(strstr(output, "screenName"));
     TEST_ASSERT_NOT_NULL(strstr(output, "\"proofingStartTime\":1767225600"));
     TEST_ASSERT_NULL(strstr(output, "coolingEndTime"));
 }

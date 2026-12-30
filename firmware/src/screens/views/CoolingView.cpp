@@ -23,10 +23,13 @@ bool CoolingView::drawTime(const int remainingSeconds) {
 
     const uint8_t timeX = 2;
     const uint8_t timeY = 42;
-    const uint8_t fontHeight = _display->getAscent() - _display->getDescent();
+    const uint8_t ascent = _display->getAscent();
+    const uint8_t fontHeight = ascent - _display->getDescent();
 
     _display->setDrawColor(0);
-    _display->drawBox(timeX, timeY - _display->getAscent(), _timeWidth, fontHeight);
+    // Some glyphs (e.g. parentheses) reach one pixel above getAscent(), so
+    // include that row or the previous character can leave a stray pixel.
+    _display->drawBox(timeX, timeY - ascent - 1, _timeWidth, fontHeight + 1);
 
     _timeWidth = _display->getUTF8Width(timeBuffer);
 
