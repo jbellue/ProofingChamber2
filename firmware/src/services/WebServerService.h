@@ -14,6 +14,7 @@ namespace services {
         explicit WebServerService(AppContext* ctx);
         ~WebServerService() = default;
         void begin() override;
+        void update() override;
         
         // WebSocket for real-time data updates
         void broadcastScreenState() override;
@@ -27,6 +28,7 @@ namespace services {
         bool _started = false;
         volatile bool _stateRequested = false;
         volatile uint32_t _pendingClientId = 0;
+        unsigned long _otaRebootAt = 0;
         
         // State tracking to avoid redundant broadcasts
         WebState _lastBroadcast;
@@ -35,6 +37,9 @@ namespace services {
         void setupWebSocket();
         void onWebSocketEvent(AsyncWebSocket* server, AsyncWebSocketClient* client,
                             AwsEventType type, void* arg, uint8_t* data, size_t len);
+        void handleOtaRequest(AsyncWebServerRequest* request);
+        void handleOtaUpload(AsyncWebServerRequest* request, const String& filename,
+                             size_t index, uint8_t* data, size_t len, bool final);
         WebState collectState() const;
     };
 }

@@ -6,11 +6,32 @@
 #include "WebPage.h"
 #include "../screens/controllers/ProofingController.h"
 #include "../screens/controllers/CoolingController.h"
-#include "../ScreensManager.h"
+#include <Update.h>
+#include <cstdlib>
 #include <cmath>
 #include <cstring>
 
 namespace services {
+
+namespace {
+
+constexpr unsigned long kOtaRebootDelayMs = 1500;
+
+struct OtaUploadContext {
+    bool active;
+    bool failed;
+    char error[96];
+};
+
+void setOtaError(OtaUploadContext* ctx, const char* error) {
+    if (!ctx) return;
+    ctx->failed = true;
+    strlcpy(ctx->error, (error && error[0]) ? error : "erreur inconnue", sizeof(ctx->error));
+    DEBUG_PRINT("OTA error: ");
+    DEBUG_PRINTLN(error ? error : "unknown");
+}
+
+} // namespace
 
 WebServerService::WebServerService(AppContext* ctx)
     : _ctx(ctx) {
@@ -44,6 +65,14 @@ void WebServerService::begin() {
     _started = true;
     DEBUG_PRINTLN("✓ Web server started successfully on port 80");
     DEBUG_PRINTLN("  Access via IP address or http://proofi.local");
+}
+
+void WebServerService::update() {
+    if (_otaRebootAt != 0 && static_cast<long>(millis() - _otaRebootAt) >= 0) {
+        _otaRebootAt = 0;
+        DEBUG_PRINTLN("OTA: firmware updated, rebooting");
+        ESP.restart();
+    }
 }
 
 void WebServerService::setupWebSocket() {
@@ -107,8 +136,6 @@ WebState WebServerService::collectState() const {
     state.mode = (mode == ITemperatureController::HEATING) ? "heating"
                : (mode == ITemperatureController::COOLING) ? "cooling"
                : "off";
-    state.screenName = (_ctx->screens && _ctx->screens->getActiveScreen())
-        ? _ctx->screens->getActiveScreen()->getScreenName() : "";
 
     // Get timestamps for proofing and cooling (let client calculate elapsed/remaining)
     if (_ctx->proofingController && _ctx->proofingController->isActive()) {
@@ -140,7 +167,6 @@ void WebServerService::broadcastScreenState() {
     const bool changed =
         fabsf(state.temperature - _lastBroadcast.temperature) > 0.1f ||
         strcmp(state.mode, _lastBroadcast.mode) != 0 ||
-        strcmp(state.screenName, _lastBroadcast.screenName) != 0 ||
         state.proofingStartTime != _lastBroadcast.proofingStartTime ||
         state.coolingEndTime != _lastBroadcast.coolingEndTime;
     if (!changed) return;
@@ -159,6 +185,110 @@ void WebServerService::setupRoutes() {
     _server->on("/", HTTP_GET, [](AsyncWebServerRequest* request) {
         request->send_P(200, "text/html", kWebPageHtml);
     });
+
+    // Browser-based firmware update. Multipart POST with a "firmware" file
+    // part. This is independent of the active screen and of proofing state.
+    _server->on("/update", HTTP_POST,
+        [this](AsyncWebServerRequest* request) {
+            handleOtaRequest(request);
+        },
+        [this](AsyncWebServerRequest* request, const String& filename, size_t index,
+               uint8_t* data, size_t len, bool final) {
+            handleOtaUpload(request, filename, index, data, len, final);
+        });
+}
+
+void WebServerService::handleOtaRequest(AsyncWebServerRequest* request) {
+    OtaUploadContext* ctx =
+        static_cast<OtaUploadContext*>(request->_tempObject);
+    String message;
+    int status;
+
+    if (!ctx) {
+        status = 400;
+        message = "Aucun firmware recu";
+    } else if (ctx->failed) {
+        status = 500;
+        message = "Echec de la mise a jour : ";
+        message += ctx->error[0] ? ctx->error : "erreur inconnue";
+    } else if (ctx->active) {
+        status = 400;
+        message = "Transfert incomplet";
+    } else {
+        status = 200;
+        message = "OK";
+        _otaRebootAt = millis() + kOtaRebootDelayMs;
+        if (_otaRebootAt == 0) {
+            _otaRebootAt = 1;
+        }
+    }
+
+    AsyncWebServerResponse* response =
+        request->beginResponse(status, "text/plain", message);
+    response->addHeader("Connection", "close");
+    request->send(response);
+}
+
+void WebServerService::handleOtaUpload(AsyncWebServerRequest* request, const String& filename,
+                                       size_t index, uint8_t* data, size_t len, bool final) {
+    if (index == 0) {
+        OtaUploadContext* ctx =
+            static_cast<OtaUploadContext*>(calloc(1, sizeof(OtaUploadContext)));
+        if (!ctx) {
+            DEBUG_PRINTLN("OTA: cannot allocate upload context");
+            return;
+        }
+        request->_tempObject = ctx;
+
+        if (_otaRebootAt != 0 || Update.isRunning()) {
+            setOtaError(ctx, "mise a jour deja en cours");
+            return;
+        }
+
+        ctx->active = true;
+        DEBUG_PRINT("OTA: upload started: ");
+        DEBUG_PRINTLN(filename);
+
+        if (!Update.begin(UPDATE_SIZE_UNKNOWN)) {
+            ctx->active = false;
+            setOtaError(ctx, Update.errorString());
+            return;
+        }
+
+        request->onDisconnect([request]() {
+            OtaUploadContext* disconnected =
+                static_cast<OtaUploadContext*>(request->_tempObject);
+            if (disconnected && disconnected->active) {
+                Update.abort();
+                disconnected->active = false;
+                setOtaError(disconnected, "transfert interrompu");
+                DEBUG_PRINTLN("OTA: transfer interrupted");
+            }
+        });
+    }
+
+    OtaUploadContext* ctx =
+        static_cast<OtaUploadContext*>(request->_tempObject);
+    if (!ctx || !ctx->active) {
+        return;
+    }
+
+    if (len > 0) {
+        if (Update.write(data, len) != len) {
+            ctx->active = false;
+            setOtaError(ctx, Update.errorString());
+            return;
+        }
+    }
+
+    if (final) {
+        ctx->active = false;
+        if (Update.end(true)) {
+            DEBUG_PRINTLN("OTA: firmware received successfully");
+        } else {
+            setOtaError(ctx, Update.errorString());
+        }
+    }
 }
 
 } // namespace services

@@ -8,7 +8,6 @@ namespace services {
 struct WebState {
     float temperature = -999.0f;
     const char* mode = "off";
-    const char* screenName = "";
     time_t proofingStartTime = 0;
     time_t coolingEndTime = 0;
 };

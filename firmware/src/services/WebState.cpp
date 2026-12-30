@@ -10,8 +10,8 @@ size_t formatWebStateJson(char* buffer, const size_t bufferSize, const WebState&
     }
 
     int written =
-        snprintf(buffer, bufferSize, "{\"temperature\":%.1f,\"mode\":\"%s\",\"screenName\":\"%s\"",
-                 state.temperature, state.mode, state.screenName);
+        snprintf(buffer, bufferSize, "{\"temperature\":%.1f,\"mode\":\"%s\"",
+                 state.temperature, state.mode);
     if (written < 0 || static_cast<size_t>(written) >= bufferSize) {
         return 0;
     }

@@ -197,6 +197,10 @@ void loop() {
     static unsigned long lastWebUpdate = 0;
     unsigned long now = millis();
     
+    if (appContext.webServerService) {
+        appContext.webServerService->update();
+    }
+
     inputManager.update();
     temperatureSensor.update();
     screensManager.update();
