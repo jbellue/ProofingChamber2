@@ -10,6 +10,7 @@
 class WiFiResetController : public ConfirmController {
 public:
     WiFiResetController(AppContext* ctx);
+    const char* getScreenName() const override { return "WiFiReset"; }
     bool update(bool forceRedraw = false) override;
 private:
     services::INetworkService* _networkService;

@@ -4,6 +4,7 @@
 #include "../ITemperatureSensor.h"
 #include "../DebugUtils.h"
 #include "WebPage.h"
+#include "../utils/LogHistory.h"
 #include "../screens/controllers/ProofingController.h"
 #include "../screens/controllers/CoolingController.h"
 #include <Update.h>
@@ -16,6 +17,11 @@ namespace services {
 namespace {
 
 constexpr unsigned long kOtaRebootDelayMs = 1500;
+char gLogBroadcastTail[logging::kLogRecordsSize];
+
+struct LogClientState {
+    uint32_t cursor;
+};
 
 struct OtaUploadContext {
     bool active;
@@ -68,6 +74,28 @@ void WebServerService::begin() {
 }
 
 void WebServerService::update() {
+    if (_logWs && _logWs->count() > 0) {
+        const uint32_t latest = logging::latestSequence();
+        for (AsyncWebSocketClient* client : _logWs->getClients()) {
+            if (!client || client->status() != WS_CONNECTED || !client->_tempObject) {
+                continue;
+            }
+            LogClientState* state = static_cast<LogClientState*>(client->_tempObject);
+            if (state->cursor == latest) {
+                continue;
+            }
+
+            uint32_t lastIncluded = state->cursor;
+            logging::readRecords(state->cursor, gLogBroadcastTail,
+                                 sizeof(gLogBroadcastTail), &lastIncluded);
+            if (lastIncluded == state->cursor) {
+                continue;
+            }
+            state->cursor = lastIncluded;
+            client->text(gLogBroadcastTail);
+        }
+    }
+
     if (_otaRebootAt != 0 && static_cast<long>(millis() - _otaRebootAt) >= 0) {
         _otaRebootAt = 0;
         DEBUG_PRINTLN("OTA: firmware updated, rebooting");
@@ -84,6 +112,40 @@ void WebServerService::setupWebSocket() {
         this->onWebSocketEvent(server, client, type, arg, data, len);
     });
     _server->addHandler(_ws.get());
+
+    _logWs.reset(new AsyncWebSocket("/logs-ws"));
+    _logWs->onEvent([](AsyncWebSocket* server, AsyncWebSocketClient* client,
+                       AwsEventType type, void* arg, uint8_t* data, size_t len) {
+        (void)server;
+        (void)data;
+        (void)len;
+        if (type == WS_EVT_CONNECT) {
+            AsyncWebServerRequest* request = static_cast<AsyncWebServerRequest*>(arg);
+            uint32_t since = 0;
+            if (request && request->hasArg("since")) {
+                const String value = request->arg("since");
+                char* end = nullptr;
+                const unsigned long parsed = strtoul(value.c_str(), &end, 10);
+                if (end != value.c_str()) {
+                    since = static_cast<uint32_t>(parsed);
+                }
+            }
+
+            LogClientState* state = static_cast<LogClientState*>(calloc(1, sizeof(LogClientState)));
+            if (!state) {
+                client->close();
+                return;
+            }
+            state->cursor = since;
+            client->_tempObject = state;
+        } else if (type == WS_EVT_DISCONNECT) {
+            if (client->_tempObject) {
+                free(client->_tempObject);
+                client->_tempObject = nullptr;
+            }
+        }
+    });
+    _server->addHandler(_logWs.get());
 }
 
 void WebServerService::onWebSocketEvent(AsyncWebSocket* server, AsyncWebSocketClient* client,
@@ -183,7 +245,31 @@ void WebServerService::setupRoutes() {
 
     // Read-only status page. State is pushed over the WebSocket.
     _server->on("/", HTTP_GET, [](AsyncWebServerRequest* request) {
-        request->send_P(200, "text/html", kWebPageHtml);
+        AsyncWebServerResponse* response =
+            request->beginResponse_P(200, "text/html", kWebPageHtml);
+        response->addHeader("Cache-Control", "no-store");
+        request->send(response);
+    });
+
+    // Read-only log viewer with a scrollable box and automatic refresh.
+    _server->on("/logs", HTTP_GET, [](AsyncWebServerRequest* request) {
+        AsyncWebServerResponse* response =
+            request->beginResponse_P(200, "text/html", kLogPageHtml);
+        response->addHeader("Cache-Control", "no-store");
+        request->send(response);
+    });
+
+    // Plain-text tail consumed by the log viewer.
+    _server->on("/logs.txt", HTTP_GET, [](AsyncWebServerRequest* request) {
+        char tail[logging::kLogTailSize];
+        uint32_t sequence = 0;
+        const size_t length = logging::readTail(tail, sizeof(tail), &sequence);
+        AsyncWebServerResponse* response = request->beginResponse(
+            200, "text/plain; charset=utf-8",
+            length > 0 ? String(tail) : String("Aucun journal disponible.\n"));
+        response->addHeader("Cache-Control", "no-store");
+        response->addHeader("X-Log-Sequence", String(sequence));
+        request->send(response);
     });
 
     // Browser-based firmware update. Multipart POST with a "firmware" file

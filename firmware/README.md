@@ -12,6 +12,7 @@ A smart temperature-controlled proofing chamber controller, built with ESP32-C3 
 ### Web Interface
 - **Access**: Browser-based status page accessible on local network
 - **Features**: Live temperature, mode and timer display
+- **Logs**: A discreet footer link to a live, scrollable log viewer
 - **Firmware update**: Upload a `firmware.bin` from the browser
 - **Documentation**: See [WEB_INTERFACE.md](WEB_INTERFACE.md)
 

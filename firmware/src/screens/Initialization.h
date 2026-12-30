@@ -11,6 +11,7 @@ public:
     Initialization(AppContext* ctx);
     void begin();
     bool update(bool forceRedraw = false) override;
+    const char* getScreenName() const override { return "Initialization"; }
 
 private:
     IDisplayManager* _display;

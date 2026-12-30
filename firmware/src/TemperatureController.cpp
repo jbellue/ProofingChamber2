@@ -126,22 +126,18 @@ void TemperatureController::updateRelays(float currentTemp) {
     switch (_currentMode) {
         case HEATING:
             if (currentTemp < _lowerLimit) {
-                DEBUG_PRINTLN("Turning the heater ON");
                 turnHeater(true);
                 turnCooler(false);
             } else if (currentTemp > _higherLimit) {
-                DEBUG_PRINTLN("Turning the heater OFF");
                 turnHeater(false);
                 turnCooler(false);
             }
             break;
         case COOLING:
             if (currentTemp > _higherLimit) {
-                DEBUG_PRINTLN("Turning the cooler ON");
                 turnCooler(true);
                 turnHeater(false);
             } else if (currentTemp < _lowerLimit) {
-                DEBUG_PRINTLN("Turning the cooler OFF");
                 turnCooler(false);
                 turnHeater(false);
             }
@@ -165,10 +161,18 @@ bool TemperatureController::isCooling() const {
 
 void TemperatureController::turnHeater(bool on) {
     gpio_set_level(_heaterPin, on ? 1 : 0);
+    if (_isHeating == on) {
+        return;
+    }
     _isHeating = on;
+    DEBUG_PRINTLN(on ? "Turning the heater ON" : "Turning the heater OFF");
 }
 
 void TemperatureController::turnCooler(bool on) {
     gpio_set_level(_coolerPin, on ? 1 : 0);
+    if (_isCooling == on) {
+        return;
+    }
     _isCooling = on;
+    DEBUG_PRINTLN(on ? "Turning the cooler ON" : "Turning the cooler OFF");
 }

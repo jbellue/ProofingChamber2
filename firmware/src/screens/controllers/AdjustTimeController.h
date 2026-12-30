@@ -16,6 +16,7 @@ enum class TimeMode {
 class AdjustTimeController : public BaseController {
 public:
     AdjustTimeController(AppContext* ctx);
+    const char* getScreenName() const override { return "AdjustTime"; }
     void beginImpl() override;
     void prepare(const char* title, CoolingController* coolingController, BaseController* menuScreen, const SimpleTime& startTime, TimeMode mode);
     bool update(bool forceRedraw = false) override;

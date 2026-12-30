@@ -25,6 +25,7 @@ namespace services {
         AppContext* _ctx;
         std::unique_ptr<AsyncWebServer> _server;  // Allocated after Wi-Fi is up
         std::unique_ptr<AsyncWebSocket> _ws;      // WebSocket for display updates
+        std::unique_ptr<AsyncWebSocket> _logWs;   // Push stream of log updates
         bool _started = false;
         volatile bool _stateRequested = false;
         volatile uint32_t _pendingClientId = 0;

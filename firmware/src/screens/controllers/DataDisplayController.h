@@ -9,6 +9,7 @@ class ITemperatureController;
 class DataDisplayController : public BaseController {
 public:
     explicit DataDisplayController(AppContext* ctx) : BaseController(ctx), _view(nullptr), _temperatureSensor(nullptr) {}
+    const char* getScreenName() const override { return "DataDisplay"; }
     void beginImpl() override;
     bool update(bool forceRedraw = false) override;
 private:

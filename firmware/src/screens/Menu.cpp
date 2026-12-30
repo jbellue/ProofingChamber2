@@ -6,6 +6,20 @@
 #include "icons.h"
 #include "screens/BaseController.h"
 #include <cmath>
+#include <cstdio>
+
+namespace {
+
+void logMenuLabel(const char* prefix, const char* label) {
+    if (!prefix || !label) {
+        return;
+    }
+    char message[128];
+    snprintf(message, sizeof(message), "%s%s", prefix, label);
+    DEBUG_PRINTLN(message);
+}
+
+}  // namespace
 
 // Constructor
 Menu::Menu(AppContext* ctx, MenuActions* menuActions) :
@@ -76,6 +90,7 @@ void Menu::beginImpl() {
     
     // Initialize scroll to position first item at SELECTION_POSITION
     resetScrollToSelection();
+    logCurrentSelection();
 }
 
 // Position the selected item at the fixed selection row.
@@ -125,7 +140,7 @@ bool Menu::update(bool forceRedraw) {
         // Always position selected item at SELECTION_POSITION
         // Items will wrap around using modulo arithmetic in drawing code
         _targetScrollOffset = _menuIndex - SELECTION_POSITION;
-        
+        logCurrentSelection();
         redraw = true;
     }
 
@@ -273,15 +288,16 @@ uint8_t Menu::getCurrentMenuSize() const {
 bool Menu::handleMenuSelection() {
     MenuItem* selectedItem = &_currentMenu[_menuIndex];
     if (selectedItem->subMenu != nullptr) {
+        logMenuLabel("Submenu: ", selectedItem->name);
         _currentMenu = selectedItem->subMenu;
         _menuIndex = 0;
         _currentMenuSize = getCurrentMenuSize();
         resetScrollToSelection();
+        logCurrentSelection();
         drawMenu();
-        DEBUG_PRINTLN("Submenu selected");
     } else if (selectedItem->action != nullptr && _menuActions != nullptr) {
+        logMenuLabel("Action: ", selectedItem->name);
         (_menuActions->*(selectedItem->action))();
-        DEBUG_PRINTLN("Action executed");
         return false;
     }
     return true;
@@ -294,5 +310,13 @@ void Menu::setCurrentMenu(MenuItem* menu) {
     _currentMenuSize = getCurrentMenuSize();
     // Initialize scroll to position first item at SELECTION_POSITION
     resetScrollToSelection();
+    logCurrentSelection();
     drawMenu();
+}
+
+void Menu::logCurrentSelection() const {
+    if (!_currentMenu || _currentMenuSize == 0 || _menuIndex >= _currentMenuSize) {
+        return;
+    }
+    logMenuLabel("Selected: ", _currentMenu[_menuIndex].name);
 }

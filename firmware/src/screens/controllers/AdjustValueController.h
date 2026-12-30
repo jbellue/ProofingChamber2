@@ -12,6 +12,7 @@
 class AdjustValueController : public BaseController {
 public:
     AdjustValueController(AppContext* ctx);
+    const char* getScreenName() const override { return "AdjustValue"; }
     void beginImpl() override;
     void prepare(const char* title, const temperature::LimitTarget& target);
     bool update(bool forceRedraw = false) override;

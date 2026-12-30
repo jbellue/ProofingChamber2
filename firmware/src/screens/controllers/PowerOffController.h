@@ -11,6 +11,7 @@ class IInputManager;
 class PowerOffController : public ConfirmController {
 public:
     PowerOffController(AppContext* ctx);
+    const char* getScreenName() const override { return "PowerOff"; }
     bool update(bool forceRedraw = false) override;
 
 private:

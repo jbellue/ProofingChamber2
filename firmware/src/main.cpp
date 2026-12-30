@@ -14,6 +14,7 @@
 #include "services/PreferencesStorage.h"
 #include "services/IStorage.h"
 #include "services/WebServerService.h"
+#include "utils/LogHistory.h"
 #include "screens/controllers/ProofingController.h"
 #include "screens/controllers/AdjustTimeController.h"
 #include "screens/controllers/AdjustValueController.h"
@@ -103,6 +104,7 @@ void setup() {
     // Initialize serial communication
     Serial.begin(115200);
 #endif
+    logging::begin();
     // Release any deep-sleep GPIO holds from previous power-off
     gpio_deep_sleep_hold_dis();
     gpio_hold_dis(COOLING_LED_PIN);

@@ -4,6 +4,9 @@
 
 // Base for screens that only ask for a Confirm/Cancel choice.
 class ConfirmController : public BaseController {
+public:
+    const char* getScreenName() const override { return "Confirm"; }
+
 protected:
     explicit ConfirmController(AppContext* ctx) : BaseController(ctx) {}
 

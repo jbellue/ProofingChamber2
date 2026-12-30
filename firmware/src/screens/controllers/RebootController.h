@@ -12,6 +12,7 @@ class IInputManager;
 class RebootController : public ConfirmController {
 public:
     RebootController(AppContext* ctx);
+    const char* getScreenName() const override { return "Reboot"; }
     bool update(bool forceRedraw = false) override;
 
 private:

@@ -1,7 +1,7 @@
 #pragma once
 
-// Status page with the firmware upload form. Chamber controls live on the
-// physical interface.
+// Status page with the firmware upload form and the log viewer. Chamber controls
+// live on the physical interface.
 static const char kWebPageHtml[] = R"html(<!DOCTYPE html>
 <html lang="fr">
 <head>
@@ -41,6 +41,8 @@ static const char kWebPageHtml[] = R"html(<!DOCTYPE html>
         .connection.offline { background: #f8d7da; color: #721c24; }
         .timing { display: none; margin-top: 16px; padding: 14px; background: #f8f9fa; border-radius: 8px; line-height: 1.6; }
         .note { text-align: center; color: #fff; opacity: 0.9; margin-top: 20px; font-size: 0.9em; }
+        .note a { color: #fff; opacity: 0.7; text-decoration: underline; }
+        .note a:hover { opacity: 1; }
         .ota { margin-top: 20px; }
         .ota p { color: #666; font-size: 0.9em; line-height: 1.5; margin-bottom: 16px; }
         .ota-controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
@@ -108,7 +110,8 @@ static const char kWebPageHtml[] = R"html(<!DOCTYPE html>
             <div id="otaStatus" class="ota-status"></div>
         </div>
         <p class="note">Interface de consultation. Les réglages se font sur l'appareil,
-           la mise à jour du firmware est disponible ci-dessus.</p>
+           la mise à jour du firmware est disponible ci-dessus.
+           <a href="/logs" title="Derniers logs de l'appareil">Logs</a></p>
     </div>
     <script>
         let socket = null;
@@ -250,6 +253,151 @@ static const char kWebPageHtml[] = R"html(<!DOCTYPE html>
         });
 
         connect();
+    </script>
+</body>
+</html>)html";
+
+static const char kLogPageHtml[] = R"html(<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Logs - Proofi</title>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            min-height: 100vh;
+            padding: 20px;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #333;
+        }
+        .container { max-width: 900px; margin: 0 auto; }
+        .header { text-align: center; color: #fff; margin-bottom: 20px; }
+        .header h1 { font-size: 2em; margin: 0 0 6px; text-shadow: 2px 2px 4px rgba(0,0,0,0.2); }
+        .header p { margin: 0; opacity: 0.9; font-size: 0.9em; }
+        .card {
+            background: #fff;
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+        .toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+        .toolbar a, .toolbar button {
+            padding: 8px 14px;
+            border: 1px solid #d0d7de;
+            border-radius: 8px;
+            background: #f8f9fa;
+            color: #333;
+            font: inherit;
+            font-size: 0.9em;
+            text-decoration: none;
+            cursor: pointer;
+        }
+        .toolbar a:hover, .toolbar button:hover { background: #eef2ff; border-color: #667eea; }
+        .meta { margin-left: auto; color: #666; font-size: 0.8em; }
+        .meta.error { color: #b42318; }
+        .logs {
+            height: 65vh;
+            min-height: 260px;
+            margin: 0;
+            padding: 14px;
+            overflow: auto;
+            border-radius: 8px;
+            background: #111827;
+            color: #e5e7eb;
+            font: 13px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>Logs</h1>
+            <p>Derniers messages de l'appareil</p>
+        </div>
+        <div class="card">
+            <div class="toolbar">
+                <a href="/">Retour</a>
+                <span id="status" class="meta">Chargement…</span>
+            </div>
+            <pre id="logBox" class="logs" tabindex="0"></pre>
+        </div>
+    </div>
+    <script>
+        const logBox = document.getElementById('logBox');
+        const status = document.getElementById('status');
+        let follow = true;
+        let lastSequence = 0;
+        let logsSocket = null;
+
+        logBox.addEventListener('scroll', () => {
+            follow = logBox.scrollHeight - logBox.scrollTop - logBox.clientHeight < 24;
+        });
+
+        function appendRecords(payload) {
+            let changed = false;
+            const oldScrollTop = logBox.scrollTop;
+            for (const record of payload.split('\n')) {
+                if (!record) continue;
+                const tab = record.indexOf('\t');
+                if (tab < 0) continue;
+                const sequence = Number(record.slice(0, tab));
+                if (!Number.isFinite(sequence) || sequence <= lastSequence) continue;
+                lastSequence = sequence;
+                logBox.appendChild(document.createTextNode(record.slice(tab + 1) + '\n'));
+                changed = true;
+            }
+            if (changed) {
+                if (follow) logBox.scrollTop = logBox.scrollHeight;
+                else logBox.scrollTop = oldScrollTop;
+            }
+        }
+
+        async function loadInitialLogs() {
+            try {
+                const response = await fetch('/logs.txt?t=' + Date.now(), { cache: 'no-store' });
+                if (!response.ok) throw new Error('HTTP ' + response.status);
+                const sequenceHeader = response.headers.get('X-Log-Sequence');
+                const sequence = Number(sequenceHeader);
+                if (sequenceHeader === null || !Number.isFinite(sequence)) {
+                    throw new Error('Missing log sequence');
+                }
+                lastSequence = sequence;
+                logBox.textContent = await response.text();
+                if (follow) logBox.scrollTop = logBox.scrollHeight;
+            } catch (error) {
+                lastSequence = 0;
+                logBox.textContent = '';
+            } finally {
+                connectLogs();
+            }
+        }
+
+        function connectLogs() {
+            const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+            logsSocket = new WebSocket(protocol + '//' + window.location.host +
+                '/logs-ws?since=' + lastSequence);
+            logsSocket.onopen = () => {
+                status.textContent = 'En direct';
+                status.classList.remove('error');
+            };
+            logsSocket.onmessage = (event) => appendRecords(event.data);
+            logsSocket.onerror = () => {
+                status.textContent = 'Connexion perdue, nouvelle tentative…';
+                status.classList.add('error');
+            };
+            logsSocket.onclose = () => {
+                status.textContent = 'Connexion perdue, nouvelle tentative…';
+                status.classList.add('error');
+                setTimeout(connectLogs, 2000);
+            };
+        }
+
+        loadInitialLogs();
     </script>
 </body>
 </html>)html";

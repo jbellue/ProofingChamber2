@@ -11,6 +11,7 @@ class IInputManager;
 class ConfirmTimezoneController : public ConfirmController {
 public:
     ConfirmTimezoneController(AppContext* ctx);
+    const char* getScreenName() const override { return "ConfirmTimezone"; }
     bool update(bool forceRedraw = false) override;
 
     // Set the timezone info to confirm
