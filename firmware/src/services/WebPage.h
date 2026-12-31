@@ -510,19 +510,19 @@ static const char kWebPageHtml[] = R"html(<!DOCTYPE html>
     <div class="container">
         <header class="masthead">
             <div class="mascot-wrap">
-                <div id="speech" class="speech" aria-hidden="true">Un p'tit coup de main…</div>
+                <div id="speech" class="speech" aria-hidden="true">Un p'tit coup de main ?</div>
                 <img class="mascot" src="/proofi.svg" alt="" width="143" height="162">
             </div>
             <div class="title-wrap">
                 <p class="kicker"><span>★</span> Chambre de pousse <span>★</span></p>
                 <h1>Proofi</h1>
-                <p class="tagline">Le p'tit chef qui fait lever la pâte</p>
+                <p class="tagline">De la pâte plein les pattes !</p>
             </div>
         </header>
 
         <section class="card">
             <h2 class="ribbon-title">Statut</h2>
-            <div id="connection" class="connection offline" aria-live="polite">Connexion à l'appareil…</div>
+            <div id="connection" class="connection offline" aria-live="polite">Connexion…</div>
             <div class="status-grid">
                 <div class="status-item">
                     <div class="status-label">Température</div>
@@ -556,9 +556,7 @@ static const char kWebPageHtml[] = R"html(<!DOCTYPE html>
             <div id="otaStatus" class="ota-status" aria-live="polite"></div>
         </section>
 
-        <p class="note">Interface de consultation. Les réglages se font sur l'appareil,
-           la mise à jour du firmware est disponible ci-dessus.
-           <a href="/logs" title="Derniers logs de l'appareil">Logs</a></p>
+        <p class="note"><a href="/logs" title="Derniers logs de l'appareil">Logs</a></p>
     </div>
     <script>
         let socket = null;
@@ -581,9 +579,9 @@ static const char kWebPageHtml[] = R"html(<!DOCTYPE html>
         }
 
         function updateSpeech() {
-            let text = "Un p'tit coup de main…";
+            let text = "Un p'tit coup de main ?";
             if (online) {
-                if (currentMode === 'heating') text = 'Ça lève !';
+                if (currentMode === 'heating') text = 'Ça pousse !';
                 else if (currentMode === 'cooling') text = 'Au frais !';
                 else if (currentMode === 'off') text = 'On se repose…';
                 else text = "V'là l'Proofi !";
@@ -599,7 +597,7 @@ static const char kWebPageHtml[] = R"html(<!DOCTYPE html>
         function setConnection(isOnline) {
             const el = document.getElementById('connection');
             el.className = `connection ${isOnline ? 'online' : 'offline'}`;
-            el.textContent = isOnline ? 'Connecté à l\'appareil' : 'Connexion à l\'appareil…';
+            el.textContent = isOnline ? 'Connecté' : 'Connexion…';
             online = isOnline;
             updateSpeech();
         }
@@ -1015,7 +1013,6 @@ static const char kLogPageHtml[] = R"html(<!DOCTYPE html>
             <div class="title-wrap">
                 <p class="kicker"><span>★</span> Journal de bord <span>★</span></p>
                 <h1>Logs</h1>
-                <p class="tagline">Les derniers p'tits mots de l'appareil</p>
             </div>
             <div class="reel-wrap" aria-hidden="true">
                 <svg class="reel" viewBox="0 0 140 140">
@@ -1041,9 +1038,6 @@ static const char kLogPageHtml[] = R"html(<!DOCTYPE html>
             </div>
             <pre id="logBox" class="logs" tabindex="0"></pre>
         </section>
-
-        <p class="note">Le journal suit l'appareil en direct. Il suffit de faire défiler
-           pour prendre du recul ; ça reprend tout seul quand on revient en bas.</p>
     </div>
     <script>
         const logBox = document.getElementById('logBox');
