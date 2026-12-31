@@ -61,6 +61,7 @@ clients never send a message.
 | GET | `/` | Status page and firmware upload form |
 | GET | `/logs` | Scrollable log viewer |
 | GET | `/logs.txt` | Recent log tail as plain text |
+| GET | `/proofi.svg` | Optimized Proofi mascot, used by the status page and favicon |
 | POST | `/update` | Upload new firmware (multipart, file field `firmware`) |
 
 There are no `/api/*` endpoints. The status WebSocket carries status updates
@@ -114,6 +115,9 @@ untrusted one.
 
 - Both pages are raw strings in `services/WebPage.h` and are served with
   `beginResponse_P()`, so they are not copied into a `String` per request.
+- The logo is served from `src/ProofiLogo.h`, an optimized SVG copy of the
+  repository-root `proofi.svg`. The same vector artwork is rasterized to a
+  128x64 XBM in `BootLogo.h` for the OLED boot splash.
 - The log history is a fixed 32 * 129-byte line buffer plus 32 sequence numbers
   in `utils/LogHistory.cpp`, and one fixed record buffer for WebSocket sends.
   Reads and writes are serialized with a spinlock and the `/logs.txt` handler

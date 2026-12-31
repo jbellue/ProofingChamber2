@@ -4,6 +4,7 @@
 #include "../ITemperatureSensor.h"
 #include "../DebugUtils.h"
 #include "WebPage.h"
+#include "../ProofiLogo.h"
 #include "../utils/LogHistory.h"
 #include "../screens/controllers/ProofingController.h"
 #include "../screens/controllers/CoolingController.h"
@@ -255,6 +256,14 @@ void WebServerService::setupRoutes() {
     _server->on("/logs", HTTP_GET, [](AsyncWebServerRequest* request) {
         AsyncWebServerResponse* response =
             request->beginResponse_P(200, "text/html", kLogPageHtml);
+        response->addHeader("Cache-Control", "no-store");
+        request->send(response);
+    });
+
+    // Shared brand artwork for the status page header and the browser tab.
+    _server->on("/proofi.svg", HTTP_GET, [](AsyncWebServerRequest* request) {
+        AsyncWebServerResponse* response =
+            request->beginResponse_P(200, "image/svg+xml", kProofiLogoSvg);
         response->addHeader("Cache-Control", "no-store");
         request->send(response);
     });

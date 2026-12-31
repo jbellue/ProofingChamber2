@@ -1,87 +1,528 @@
 #pragma once
 
-// Status page with the firmware upload form and the log viewer. Chamber controls
-// live on the physical interface.
+// Status page with the firmware upload form, plus the live log viewer. The
+// pages use a vintage cartoon theme (cream paper, ink, red and gold) that
+// matches the Proofi boot splash. Chamber controls live on the physical
+// interface.
 static const char kWebPageHtml[] = R"html(<!DOCTYPE html>
 <html lang="fr">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Proofi</title>
+    <link rel="icon" href="/proofi.svg" type="image/svg+xml">
     <style>
+        :root {
+            --paper: #f2e1bf;
+            --paper-deep: #e6cfa2;
+            --cream: #fff8e9;
+            --ink: #2b1e17;
+            --ink-soft: #604838;
+            --red: #b23a2b;
+            --red-deep: #8c2b20;
+            --gold: #d79b32;
+            --green: #4d7248;
+            --line: rgba(43, 30, 23, .24);
+        }
         * { margin: 0; padding: 0; box-sizing: border-box; }
+        html { min-height: 100%; background: var(--ink); }
         body {
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
             min-height: 100vh;
-            padding: 20px;
-            color: #333;
+            padding: 32px 16px 46px;
+            color: var(--ink);
+            font-family: Georgia, "Times New Roman", Times, serif;
+            background-color: var(--paper);
+            background-image:
+                radial-gradient(ellipse at 50% -10%, rgba(255, 250, 235, .96) 0%, rgba(255, 250, 235, 0) 56%),
+                radial-gradient(circle, rgba(43, 30, 23, .065) 0 1px, transparent 1.4px),
+                radial-gradient(circle at 80% 90%, rgba(215, 155, 50, .18), transparent 42%);
+            background-size: auto, 22px 22px, auto;
+            background-attachment: fixed;
+            overflow-x: hidden;
         }
-        .container { max-width: 640px; margin: 0 auto; }
-        .header { text-align: center; color: #fff; margin-bottom: 24px; }
-        .header h1 { font-size: 2.2em; margin-bottom: 8px; text-shadow: 2px 2px 4px rgba(0,0,0,0.2); }
-        .card {
-            background: #fff;
-            border-radius: 12px;
-            padding: 24px;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        body::before {
+            content: "";
+            position: fixed;
+            inset: 0;
+            z-index: 40;
+            pointer-events: none;
+            opacity: .15;
+            mix-blend-mode: multiply;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E");
         }
-        .card h2 { font-size: 1.3em; color: #667eea; margin-bottom: 18px; }
-        .status-grid {
+        body::after {
+            content: "";
+            position: fixed;
+            inset: 0;
+            z-index: 41;
+            pointer-events: none;
+            box-shadow: inset 0 0 110px rgba(43, 30, 23, .18);
+        }
+        .container {
+            position: relative;
+            z-index: 1;
+            max-width: 700px;
+            margin: 0 auto;
+        }
+
+        .masthead {
+            position: relative;
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-            gap: 14px;
+            grid-template-columns: minmax(130px, 186px) 1fr;
+            align-items: center;
+            gap: 10px 16px;
+            margin-bottom: 30px;
+            padding: 34px 24px 20px 16px;
+            border: 3px solid var(--ink);
+            border-radius: 30px 30px 24px 24px;
+            background:
+                radial-gradient(circle at 91% 12%, rgba(215, 155, 50, .22), transparent 27%),
+                radial-gradient(circle at 7% 95%, rgba(178, 58, 43, .10), transparent 33%),
+                var(--cream);
+            box-shadow: 8px 8px 0 var(--ink);
         }
-        .status-item { background: #f8f9fa; padding: 16px; border-radius: 8px; text-align: center; }
-        .status-label { font-size: 0.8em; color: #666; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; }
-        .status-value { font-size: 1.5em; font-weight: 700; color: #667eea; }
-        .temperature { font-size: 2em !important; color: #764ba2; }
-        .connection { padding: 10px 14px; border-radius: 8px; margin-bottom: 16px; font-size: 0.9em; }
-        .connection.online { background: #d4edda; color: #155724; }
-        .connection.offline { background: #f8d7da; color: #721c24; }
-        .timing { display: none; margin-top: 16px; padding: 14px; background: #f8f9fa; border-radius: 8px; line-height: 1.6; }
-        .note { text-align: center; color: #fff; opacity: 0.9; margin-top: 20px; font-size: 0.9em; }
-        .note a { color: #fff; opacity: 0.7; text-decoration: underline; }
-        .note a:hover { opacity: 1; }
-        .ota { margin-top: 20px; }
-        .ota p { color: #666; font-size: 0.9em; line-height: 1.5; margin-bottom: 16px; }
-        .ota-controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
-        .ota input[type="file"] {
-            flex: 1;
-            min-width: 220px;
-            padding: 10px;
-            border: 1px solid #d0d7de;
-            border-radius: 8px;
-            background: #f8f9fa;
-            color: #333;
+        .masthead::before {
+            content: "";
+            position: absolute;
+            inset: 0 0 auto 0;
+            height: 14px;
+            border-bottom: 2px solid var(--ink);
+            border-radius: 27px 27px 0 0;
+            background: repeating-linear-gradient(90deg, var(--red) 0 14px, var(--cream) 14px 28px);
+        }
+        .masthead::after {
+            content: "★";
+            position: absolute;
+            right: 18px;
+            bottom: 9px;
+            color: var(--red);
+            font-size: 1.25rem;
+            line-height: 1;
+            transform: rotate(14deg);
+        }
+        .mascot-wrap {
+            position: relative;
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            min-width: 0;
+        }
+        .mascot {
+            display: block;
+            width: 100%;
+            max-width: 186px;
+            height: auto;
+            margin-top: 18px;
+            filter: drop-shadow(4px 4px 0 rgba(43, 30, 23, .16));
+            animation: bob 4.2s ease-in-out infinite;
+        }
+        .speech {
+            position: absolute;
+            top: -6px;
+            left: 50%;
+            z-index: 2;
+            width: max-content;
+            max-width: 190px;
+            padding: 7px 11px;
+            transform: translateX(-50%) rotate(-2deg);
+            border: 2.5px solid var(--ink);
+            border-radius: 15px;
+            background: var(--cream);
+            box-shadow: 3px 3px 0 var(--ink);
+            font-size: .72rem;
+            font-weight: 700;
+            line-height: 1.15;
+            text-align: center;
+        }
+        .speech::after {
+            content: "";
+            position: absolute;
+            left: 50%;
+            bottom: -9px;
+            width: 13px;
+            height: 13px;
+            transform: translateX(-50%) rotate(45deg);
+            border-right: 2.5px solid var(--ink);
+            border-bottom: 2.5px solid var(--ink);
+            background: var(--cream);
+        }
+        .speech.pop { animation: pop .32s ease; }
+        .title-wrap { min-width: 0; }
+        .kicker {
+            margin-bottom: 4px;
+            color: var(--red);
+            font-size: .7rem;
+            font-weight: 700;
+            letter-spacing: .18em;
+            text-transform: uppercase;
+        }
+        .kicker span { display: inline-block; margin: 0 .25em; transform: translateY(-1px); }
+        h1 {
+            margin: 0 0 3px -3px;
+            color: var(--red);
+            font-size: clamp(3.3rem, 13vw, 5.2rem);
+            font-style: italic;
+            font-weight: 900;
+            letter-spacing: -.055em;
+            line-height: .86;
+            text-shadow: 3px 3px 0 var(--ink), 7px 7px 0 var(--gold);
+            transform: rotate(-1.5deg);
+            transform-origin: left center;
+        }
+        .tagline {
+            margin-top: 11px;
+            color: var(--ink-soft);
+            font-size: .82rem;
+            font-style: italic;
+            line-height: 1.35;
+        }
+
+        .card {
+            position: relative;
+            margin-bottom: 26px;
+            padding: 24px 22px;
+            border: 3px solid var(--ink);
+            border-radius: 22px;
+            background: var(--cream);
+            box-shadow: 7px 7px 0 var(--ink);
+        }
+        .card::before {
+            content: "";
+            position: absolute;
+            inset: 6px;
+            border: 1px dashed var(--line);
+            border-radius: 15px;
+            pointer-events: none;
+        }
+        .ribbon-title {
+            position: relative;
+            z-index: 1;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            margin: 0 0 18px -4px;
+            padding: 6px 16px 5px;
+            border: 2.5px solid var(--ink);
+            border-radius: 999px;
+            background: var(--red);
+            box-shadow: 3px 3px 0 var(--ink);
+            color: var(--cream);
+            font-size: .95rem;
+            font-weight: 900;
+            letter-spacing: .07em;
+            line-height: 1.1;
+            text-transform: uppercase;
+            transform: rotate(-1.2deg);
+        }
+        .ribbon-title::before,
+        .ribbon-title::after {
+            content: "✦";
+            color: var(--gold);
+            font-size: .78em;
+        }
+        .connection {
+            position: relative;
+            z-index: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 9px;
+            margin-bottom: 17px;
+            padding: 9px 16px;
+            border: 2px dashed var(--ink);
+            border-radius: 999px;
+            background: #fffaf0;
+            font-size: .72rem;
+            font-weight: 700;
+            letter-spacing: .09em;
+            line-height: 1.2;
+            text-align: center;
+            text-transform: uppercase;
+        }
+        .connection::before {
+            content: "";
+            flex: 0 0 auto;
+            width: 11px;
+            height: 11px;
+            border: 2px solid var(--ink);
+            border-radius: 50%;
+            background: var(--red);
+        }
+        .connection.online {
+            border-color: var(--green);
+            background: #edf2df;
+            color: var(--green);
+        }
+        .connection.online::before { border-color: var(--green); background: var(--green); }
+        .connection.offline::before { animation: blink 1.3s steps(2, jump-none) infinite; }
+        .status-grid {
+            position: relative;
+            z-index: 1;
+            display: grid;
+            grid-template-columns: 1.15fr .85fr;
+            gap: 15px;
+        }
+        .status-item {
+            position: relative;
+            display: flex;
+            min-height: 132px;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 15px 12px 12px;
+            border: 2px solid var(--ink);
+            border-radius: 16px;
+            background: #fffaf0;
+            box-shadow: 4px 4px 0 rgba(43, 30, 23, .20);
+            text-align: center;
+        }
+        .status-label {
+            margin-bottom: 7px;
+            color: var(--ink-soft);
+            font-size: .64rem;
+            font-weight: 700;
+            letter-spacing: .17em;
+            text-transform: uppercase;
+        }
+        .status-value { color: var(--ink); font-weight: 900; line-height: 1; }
+        .temperature {
+            color: var(--red);
+            font-size: clamp(2.8rem, 11vw, 4.25rem);
+            text-shadow: 3px 3px 0 var(--gold);
+            white-space: nowrap;
+        }
+        #mode {
+            display: inline-block;
+            padding: 7px 15px 6px;
+            border: 2px solid var(--ink);
+            border-radius: 999px;
+            background: var(--gold);
+            box-shadow: 3px 3px 0 var(--ink);
+            font-size: 1.12rem;
+            font-style: italic;
+            transform: rotate(-2deg);
+        }
+        .timing {
+            position: relative;
+            z-index: 1;
+            display: none;
+            margin-top: 16px;
+            padding: 12px 15px;
+            border: 2px dashed var(--ink);
+            border-radius: 13px;
+            background: #f0ddb6;
+            font-family: "Courier New", Courier, monospace;
+            font-size: .79rem;
+            font-weight: 700;
+            line-height: 1.55;
+        }
+        .timing div + div { margin-top: 5px; padding-top: 6px; border-top: 1px dotted var(--line); }
+
+        .ota p {
+            position: relative;
+            z-index: 1;
+            margin-bottom: 15px;
+            color: var(--ink-soft);
+            font-size: .86rem;
+            line-height: 1.55;
+        }
+        .ota code {
+            padding: 1px 6px;
+            border: 1px solid var(--line);
+            border-radius: 5px;
+            background: #f0ddb6;
+            color: var(--ink);
+            font-family: "Courier New", Courier, monospace;
+            font-size: .96em;
+            font-weight: 700;
+        }
+        .ota-controls {
+            position: relative;
+            z-index: 1;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: stretch;
+            gap: 12px;
+        }
+        .file-pick {
+            position: relative;
+            display: flex;
+            flex: 1 1 250px;
+            align-items: center;
+            gap: 10px;
+            min-width: 0;
+            padding: 8px 10px;
+            overflow: hidden;
+            border: 2px dashed var(--ink);
+            border-radius: 13px;
+            background: #fffaf0;
+            cursor: pointer;
+        }
+        .file-pick:focus-within { outline: 3px solid var(--gold); outline-offset: 2px; }
+        .file-pick input[type="file"] {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            opacity: 0;
+            cursor: pointer;
+        }
+        .file-pick-button {
+            flex: 0 0 auto;
+            padding: 7px 11px;
+            border: 2px solid var(--ink);
+            border-radius: 9px;
+            background: var(--gold);
+            box-shadow: 2px 2px 0 var(--ink);
+            font-size: .74rem;
+            font-weight: 900;
+            transform: rotate(-.7deg);
+        }
+        .file-pick-name {
+            min-width: 0;
+            overflow: hidden;
+            color: var(--ink-soft);
+            font-family: "Courier New", Courier, monospace;
+            font-size: .72rem;
+            font-weight: 700;
+            text-overflow: ellipsis;
+            white-space: nowrap;
         }
         .ota button {
             padding: 10px 18px;
-            border: none;
-            border-radius: 8px;
-            background: #667eea;
-            color: #fff;
-            font-size: 1em;
-            font-weight: 600;
+            border: 2.5px solid var(--ink);
+            border-radius: 12px;
+            background: var(--red);
+            box-shadow: 4px 4px 0 var(--ink);
+            color: var(--cream);
+            font: inherit;
+            font-size: .85rem;
+            font-weight: 900;
+            letter-spacing: .04em;
+            text-transform: uppercase;
             cursor: pointer;
+            transition: transform .15s ease, box-shadow .15s ease;
         }
-        .ota button:disabled { opacity: 0.6; cursor: wait; }
-        .ota .progress { height: 8px; margin-top: 16px; background: #e9ecef; border-radius: 4px; overflow: hidden; }
-        .ota .progress-bar { height: 100%; width: 0; background: #667eea; transition: width 0.2s ease; }
-        .ota-status { margin-top: 12px; font-size: 0.9em; min-height: 1.3em; }
-        .ota-status.error { color: #721c24; }
-        .ota-status.success { color: #155724; }
+        .ota button:hover { transform: translate(-1px, -1px); box-shadow: 5px 5px 0 var(--ink); }
+        .ota button:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--ink); }
+        .ota button:disabled { opacity: .62; cursor: wait; transform: none; box-shadow: 3px 3px 0 var(--ink); }
+        .ota .progress {
+            position: relative;
+            z-index: 1;
+            height: 16px;
+            margin-top: 17px;
+            overflow: hidden;
+            border: 2px solid var(--ink);
+            border-radius: 999px;
+            background: #efdcb6;
+        }
+        .ota .progress-bar {
+            height: 100%;
+            width: 0;
+            background: repeating-linear-gradient(135deg, var(--red) 0 8px, var(--red-deep) 8px 16px);
+            transition: width .2s ease;
+        }
+        .ota-status {
+            position: relative;
+            z-index: 1;
+            min-height: 1.35em;
+            margin-top: 10px;
+            font-family: "Courier New", Courier, monospace;
+            font-size: .78rem;
+            font-weight: 700;
+            line-height: 1.4;
+        }
+        .ota-status.error { color: var(--red-deep); }
+        .ota-status.success { color: var(--green); }
+        .note {
+            position: relative;
+            z-index: 1;
+            max-width: 540px;
+            margin: 28px auto 0;
+            color: var(--ink-soft);
+            font-size: .8rem;
+            line-height: 1.65;
+            text-align: center;
+        }
+        .note a {
+            color: var(--red);
+            font-weight: 900;
+            text-decoration: none;
+            border-bottom: 2px dotted var(--red);
+        }
+        .note a:hover { color: var(--ink); border-color: var(--ink); }
+
+        @keyframes bob {
+            0%, 100% { transform: translateY(0) rotate(-.4deg); }
+            50% { transform: translateY(-5px) rotate(.5deg); }
+        }
+        @keyframes wave {
+            0%, 100% { transform: rotate(-5deg); }
+            50% { transform: rotate(7deg); }
+        }
+        @keyframes twinkle {
+            0%, 100% { opacity: .35; transform: scale(.85); }
+            50% { opacity: 1; transform: scale(1.08); }
+        }
+        @keyframes blink {
+            0%, 49% { opacity: 1; }
+            50%, 100% { opacity: .25; }
+        }
+        @keyframes pop {
+            0% { transform: translateX(-50%) rotate(-2deg) scale(.9); }
+            55% { transform: translateX(-50%) rotate(1deg) scale(1.06); }
+            100% { transform: translateX(-50%) rotate(-2deg) scale(1); }
+        }
+        @media (max-width: 620px) {
+            body { padding: 24px 12px 36px; }
+            .masthead {
+                grid-template-columns: 1fr;
+                justify-items: center;
+                gap: 6px;
+                padding: 32px 16px 20px;
+                text-align: center;
+            }
+            .masthead::after { display: none; }
+            .mascot-wrap { width: min(170px, 58vw); }
+            .speech { top: -8px; max-width: 175px; }
+            .title-wrap { width: 100%; }
+            .kicker { font-size: .64rem; letter-spacing: .14em; }
+            h1 { margin-left: 0; transform-origin: center; font-size: clamp(3rem, 19vw, 4.3rem); }
+            .tagline { margin-top: 9px; }
+            .card { padding: 22px 15px; box-shadow: 5px 5px 0 var(--ink); }
+            .ribbon-title { margin-left: 0; font-size: .8rem; }
+            .status-grid { grid-template-columns: 1fr; }
+            .status-item { min-height: 112px; }
+            .temperature { font-size: clamp(3rem, 19vw, 4.1rem); }
+            .ota button { flex: 1 1 100%; }
+            .note { font-size: .76rem; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                animation-duration: .001ms !important;
+                animation-iteration-count: 1 !important;
+                scroll-behavior: auto !important;
+            }
+        }
     </style>
 </head>
 <body>
     <div class="container">
-        <div class="header">
-            <h1>Proofi</h1>
-            <p>État de la chambre de pousse</p>
-        </div>
-        <div class="card">
-            <h2>Statut</h2>
-            <div id="connection" class="connection offline">Connexion à l'appareil…</div>
+        <header class="masthead">
+            <div class="mascot-wrap">
+                <div id="speech" class="speech" aria-hidden="true">Un p'tit coup de main…</div>
+                <img class="mascot" src="/proofi.svg" alt="" width="143" height="162">
+            </div>
+            <div class="title-wrap">
+                <p class="kicker"><span>★</span> Chambre de pousse <span>★</span></p>
+                <h1>Proofi</h1>
+                <p class="tagline">Le p'tit chef qui fait lever la pâte</p>
+            </div>
+        </header>
+
+        <section class="card">
+            <h2 class="ribbon-title">Statut</h2>
+            <div id="connection" class="connection offline" aria-live="polite">Connexion à l'appareil…</div>
             <div class="status-grid">
                 <div class="status-item">
                     <div class="status-label">Température</div>
@@ -96,19 +537,25 @@ static const char kWebPageHtml[] = R"html(<!DOCTYPE html>
                 <div id="proofingTime"></div>
                 <div id="coolingTime"></div>
             </div>
-        </div>
-        <div class="card ota">
-            <h2>Mise à jour du firmware</h2>
+        </section>
+
+        <section class="card ota">
+            <h2 class="ribbon-title">Mise à jour du firmware</h2>
             <p>Envoyez un fichier <code>firmware.bin</code> compilé pour cette carte.
                L'appareil redémarre à la fin du transfert. Ne coupez pas l'alimentation
                pendant la mise à jour.</p>
             <form id="otaForm" class="ota-controls">
-                <input type="file" id="otaFile" accept=".bin,application/octet-stream" required>
+                <label class="file-pick" for="otaFile">
+                    <input type="file" id="otaFile" accept=".bin,application/octet-stream" required>
+                    <span class="file-pick-button" aria-hidden="true">Choisir un firmware…</span>
+                    <span id="fileName" class="file-pick-name">Aucun fichier</span>
+                </label>
                 <button type="submit" id="otaButton">Mettre à jour</button>
             </form>
             <div class="progress"><div id="otaProgress" class="progress-bar"></div></div>
-            <div id="otaStatus" class="ota-status"></div>
-        </div>
+            <div id="otaStatus" class="ota-status" aria-live="polite"></div>
+        </section>
+
         <p class="note">Interface de consultation. Les réglages se font sur l'appareil,
            la mise à jour du firmware est disponible ci-dessus.
            <a href="/logs" title="Derniers logs de l'appareil">Logs</a></p>
@@ -118,6 +565,10 @@ static const char kWebPageHtml[] = R"html(<!DOCTYPE html>
         let proofingStartTime = null;
         let coolingEndTime = null;
         let timingInterval = null;
+        let online = false;
+        let currentMode = null;
+        const speech = document.getElementById('speech');
+        const modeLabels = { heating: 'En pousse', cooling: 'Au frais', off: 'Repos' };
 
         function formatTime(seconds) {
             const total = Math.max(0, Math.floor(seconds));
@@ -129,10 +580,28 @@ static const char kWebPageHtml[] = R"html(<!DOCTYPE html>
             return `${secs}s`;
         }
 
-        function setConnection(online) {
+        function updateSpeech() {
+            let text = "Un p'tit coup de main…";
+            if (online) {
+                if (currentMode === 'heating') text = 'Ça lève !';
+                else if (currentMode === 'cooling') text = 'Au frais !';
+                else if (currentMode === 'off') text = 'On se repose…';
+                else text = "V'là l'Proofi !";
+            }
+            if (speech && speech.textContent !== text) {
+                speech.classList.remove('pop');
+                void speech.offsetWidth;
+                speech.textContent = text;
+                speech.classList.add('pop');
+            }
+        }
+
+        function setConnection(isOnline) {
             const el = document.getElementById('connection');
-            el.className = `connection ${online ? 'online' : 'offline'}`;
-            el.textContent = online ? 'Connecté à l\'appareil' : 'Connexion à l\'appareil…';
+            el.className = `connection ${isOnline ? 'online' : 'offline'}`;
+            el.textContent = isOnline ? 'Connecté à l\'appareil' : 'Connexion à l\'appareil…';
+            online = isOnline;
+            updateSpeech();
         }
 
         function updateTiming() {
@@ -173,8 +642,10 @@ static const char kWebPageHtml[] = R"html(<!DOCTYPE html>
                     data.temperature !== null ? data.temperature.toFixed(1) + '°C' : '--';
             }
             if (data.mode !== undefined) {
+                currentMode = data.mode;
                 document.getElementById('mode').textContent =
-                    data.mode.charAt(0).toUpperCase() + data.mode.slice(1);
+                    modeLabels[data.mode] || data.mode.charAt(0).toUpperCase() + data.mode.slice(1);
+                updateSpeech();
             }
             proofingStartTime = data.proofingStartTime || null;
             coolingEndTime = data.coolingEndTime || null;
@@ -206,6 +677,14 @@ static const char kWebPageHtml[] = R"html(<!DOCTYPE html>
         const otaButton = document.getElementById('otaButton');
         const otaProgress = document.getElementById('otaProgress');
         const otaStatus = document.getElementById('otaStatus');
+        const fileName = document.getElementById('fileName');
+
+        function setOtaFileName() {
+            const file = otaFile.files[0];
+            fileName.textContent = file ? file.name : 'Aucun fichier';
+        }
+
+        otaFile.addEventListener('change', setOtaFileName);
 
         function setOtaStatus(text, kind) {
             otaStatus.textContent = text;
@@ -237,6 +716,7 @@ static const char kWebPageHtml[] = R"html(<!DOCTYPE html>
                     otaProgress.style.width = '100%';
                     setOtaStatus('Firmware mis à jour. L\'appareil redémarre…', 'success');
                     otaForm.reset();
+                    setOtaFileName();
                     setTimeout(() => window.location.reload(), 6000);
                 } else {
                     setOtaStatus(xhr.responseText || `Échec de la mise à jour (${xhr.status})`, 'error');
@@ -255,7 +735,8 @@ static const char kWebPageHtml[] = R"html(<!DOCTYPE html>
         connect();
     </script>
 </body>
-</html>)html";
+</html>
+)html";
 
 static const char kLogPageHtml[] = R"html(<!DOCTYPE html>
 <html lang="fr">
@@ -263,69 +744,306 @@ static const char kLogPageHtml[] = R"html(<!DOCTYPE html>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Logs - Proofi</title>
+    <link rel="icon" href="/proofi.svg" type="image/svg+xml">
     <style>
-        * { box-sizing: border-box; }
+        :root {
+            --paper: #f2e1bf;
+            --cream: #fff8e9;
+            --ink: #2b1e17;
+            --ink-soft: #604838;
+            --red: #b23a2b;
+            --red-deep: #8c2b20;
+            --gold: #d79b32;
+            --green: #4d7248;
+            --line: rgba(43, 30, 23, .24);
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        html { min-height: 100%; background: var(--ink); }
         body {
-            margin: 0;
             min-height: 100vh;
-            padding: 20px;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: #333;
+            padding: 32px 16px 46px;
+            color: var(--ink);
+            font-family: Georgia, "Times New Roman", Times, serif;
+            background-color: var(--paper);
+            background-image:
+                radial-gradient(ellipse at 50% -10%, rgba(255, 250, 235, .96) 0%, rgba(255, 250, 235, 0) 56%),
+                radial-gradient(circle, rgba(43, 30, 23, .065) 0 1px, transparent 1.4px),
+                radial-gradient(circle at 80% 90%, rgba(215, 155, 50, .18), transparent 42%);
+            background-size: auto, 22px 22px, auto;
+            background-attachment: fixed;
+            overflow-x: hidden;
         }
-        .container { max-width: 900px; margin: 0 auto; }
-        .header { text-align: center; color: #fff; margin-bottom: 20px; }
-        .header h1 { font-size: 2em; margin: 0 0 6px; text-shadow: 2px 2px 4px rgba(0,0,0,0.2); }
-        .header p { margin: 0; opacity: 0.9; font-size: 0.9em; }
+        body::before {
+            content: "";
+            position: fixed;
+            inset: 0;
+            z-index: 40;
+            pointer-events: none;
+            opacity: .15;
+            mix-blend-mode: multiply;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E");
+        }
+        body::after {
+            content: "";
+            position: fixed;
+            inset: 0;
+            z-index: 41;
+            pointer-events: none;
+            box-shadow: inset 0 0 110px rgba(43, 30, 23, .18);
+        }
+        .container {
+            position: relative;
+            z-index: 1;
+            max-width: 900px;
+            margin: 0 auto;
+        }
+        .masthead {
+            position: relative;
+            display: grid;
+            grid-template-columns: 1fr 150px;
+            align-items: center;
+            gap: 16px;
+            margin-bottom: 30px;
+            padding: 34px 26px 22px;
+            border: 3px solid var(--ink);
+            border-radius: 30px 30px 24px 24px;
+            background:
+                radial-gradient(circle at 91% 12%, rgba(215, 155, 50, .22), transparent 27%),
+                radial-gradient(circle at 7% 95%, rgba(178, 58, 43, .10), transparent 33%),
+                var(--cream);
+            box-shadow: 8px 8px 0 var(--ink);
+        }
+        .masthead::before {
+            content: "";
+            position: absolute;
+            inset: 0 0 auto 0;
+            height: 14px;
+            border-bottom: 2px solid var(--ink);
+            border-radius: 27px 27px 0 0;
+            background: repeating-linear-gradient(90deg, var(--red) 0 14px, var(--cream) 14px 28px);
+        }
+        .title-wrap { min-width: 0; }
+        .kicker {
+            margin-bottom: 4px;
+            color: var(--red);
+            font-size: .7rem;
+            font-weight: 700;
+            letter-spacing: .18em;
+            text-transform: uppercase;
+        }
+        .kicker span { display: inline-block; margin: 0 .25em; transform: translateY(-1px); }
+        h1 {
+            margin: 0 0 3px -3px;
+            color: var(--red);
+            font-size: clamp(3.2rem, 13vw, 5rem);
+            font-style: italic;
+            font-weight: 900;
+            letter-spacing: -.055em;
+            line-height: .86;
+            text-shadow: 3px 3px 0 var(--ink), 7px 7px 0 var(--gold);
+            transform: rotate(-1.5deg);
+            transform-origin: left center;
+        }
+        .tagline {
+            margin-top: 11px;
+            color: var(--ink-soft);
+            font-size: .82rem;
+            font-style: italic;
+            line-height: 1.35;
+        }
+        .reel-wrap { display: flex; justify-content: center; }
+        .reel {
+            display: block;
+            width: 100%;
+            max-width: 140px;
+            height: auto;
+            filter: drop-shadow(4px 4px 0 rgba(43, 30, 23, .22));
+        }
+        .reel .reel-holes {
+            transform-box: view-box;
+            transform-origin: 70px 70px;
+            animation: spin 22s linear infinite;
+        }
         .card {
-            background: #fff;
-            border-radius: 12px;
-            padding: 20px;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            position: relative;
+            margin-bottom: 26px;
+            padding: 22px;
+            border: 3px solid var(--ink);
+            border-radius: 22px;
+            background: var(--cream);
+            box-shadow: 7px 7px 0 var(--ink);
         }
-        .toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+        .card::before {
+            content: "";
+            position: absolute;
+            inset: 6px;
+            border: 1px dashed var(--line);
+            border-radius: 15px;
+            pointer-events: none;
+        }
+        .toolbar {
+            position: relative;
+            z-index: 1;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 11px;
+            margin-bottom: 14px;
+        }
         .toolbar a, .toolbar button {
-            padding: 8px 14px;
-            border: 1px solid #d0d7de;
-            border-radius: 8px;
-            background: #f8f9fa;
-            color: #333;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            padding: 8px 13px;
+            border: 2px solid var(--ink);
+            border-radius: 11px;
+            background: var(--gold);
+            box-shadow: 3px 3px 0 var(--ink);
+            color: var(--ink);
             font: inherit;
-            font-size: 0.9em;
+            font-size: .76rem;
+            font-weight: 900;
+            letter-spacing: .04em;
             text-decoration: none;
+            text-transform: uppercase;
             cursor: pointer;
+            transition: transform .15s ease, box-shadow .15s ease;
         }
-        .toolbar a:hover, .toolbar button:hover { background: #eef2ff; border-color: #667eea; }
-        .meta { margin-left: auto; color: #666; font-size: 0.8em; }
-        .meta.error { color: #b42318; }
+        .toolbar a:hover, .toolbar button:hover {
+            transform: translate(-1px, -1px);
+            box-shadow: 4px 4px 0 var(--ink);
+        }
+        .toolbar a:active, .toolbar button:active {
+            transform: translate(2px, 2px);
+            box-shadow: 1px 1px 0 var(--ink);
+        }
+        .meta {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            margin-left: auto;
+            padding: 6px 11px;
+            border: 2px dashed var(--ink);
+            border-radius: 999px;
+            background: #fffaf0;
+            color: var(--ink-soft);
+            font-family: "Courier New", Courier, monospace;
+            font-size: .69rem;
+            font-weight: 700;
+            line-height: 1.25;
+        }
+        .meta::before {
+            content: "";
+            flex: 0 0 auto;
+            width: 9px;
+            height: 9px;
+            border: 2px solid var(--ink);
+            border-radius: 50%;
+            background: var(--green);
+        }
+        .meta.error { border-color: var(--red); color: var(--red-deep); }
+        .meta.error::before { border-color: var(--red); background: var(--red); }
         .logs {
-            height: 65vh;
-            min-height: 260px;
-            margin: 0;
-            padding: 14px;
+            position: relative;
+            z-index: 1;
+            width: 100%;
+            height: 60vh;
+            min-height: 280px;
+            padding: 16px;
             overflow: auto;
-            border-radius: 8px;
-            background: #111827;
-            color: #e5e7eb;
-            font: 13px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            border: 3px solid var(--ink);
+            border-radius: 15px;
+            background:
+                repeating-linear-gradient(0deg, rgba(255, 255, 255, .028) 0 1px, transparent 1px 4px),
+                #241915;
+            box-shadow: 4px 4px 0 var(--gold), inset 0 0 28px rgba(0, 0, 0, .35);
+            color: #f6e8cf;
+            font: 13px/1.55 "Courier New", Courier, monospace;
             white-space: pre-wrap;
             overflow-wrap: anywhere;
+            scrollbar-color: var(--red) #3a2921;
+        }
+        .logs:focus { outline: 3px solid var(--gold); outline-offset: 3px; }
+        .note {
+            position: relative;
+            z-index: 1;
+            max-width: 540px;
+            margin: 28px auto 0;
+            color: var(--ink-soft);
+            font-size: .8rem;
+            line-height: 1.65;
+            text-align: center;
+        }
+        .note a {
+            color: var(--red);
+            font-weight: 900;
+            text-decoration: none;
+            border-bottom: 2px dotted var(--red);
+        }
+        .note a:hover { color: var(--ink); border-color: var(--ink); }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        @media (max-width: 620px) {
+            body { padding: 24px 12px 36px; }
+            .masthead {
+                grid-template-columns: 1fr;
+                padding: 32px 16px 20px;
+                text-align: center;
+            }
+            .reel-wrap { display: none; }
+            .title-wrap { width: 100%; }
+            .kicker { font-size: .64rem; letter-spacing: .14em; }
+            h1 { margin-left: 0; transform-origin: center; font-size: clamp(3rem, 19vw, 4.3rem); }
+            .tagline { margin-top: 9px; }
+            .card { padding: 16px 13px; box-shadow: 5px 5px 0 var(--ink); }
+            .meta { margin-left: 0; font-size: .65rem; }
+            .logs { height: 58vh; padding: 13px; font-size: 12px; }
+            .note { font-size: .76rem; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                animation-duration: .001ms !important;
+                animation-iteration-count: 1 !important;
+                scroll-behavior: auto !important;
+            }
         }
     </style>
 </head>
 <body>
     <div class="container">
-        <div class="header">
-            <h1>Logs</h1>
-            <p>Derniers messages de l'appareil</p>
-        </div>
-        <div class="card">
+        <header class="masthead">
+            <div class="title-wrap">
+                <p class="kicker"><span>★</span> Journal de bord <span>★</span></p>
+                <h1>Logs</h1>
+                <p class="tagline">Les derniers p'tits mots de l'appareil</p>
+            </div>
+            <div class="reel-wrap" aria-hidden="true">
+                <svg class="reel" viewBox="0 0 140 140">
+                    <circle cx="70" cy="70" r="58" fill="#fffaf0" stroke="#2b1e17" stroke-width="7"/>
+                    <circle cx="70" cy="70" r="44" fill="none" stroke="#2b1e17" stroke-width="4"/>
+                    <g class="reel-holes" fill="#2b1e17">
+                        <circle cx="70" cy="37" r="9"/>
+                        <circle cx="101" cy="59" r="9"/>
+                        <circle cx="89" cy="96" r="9"/>
+                        <circle cx="51" cy="96" r="9"/>
+                        <circle cx="39" cy="59" r="9"/>
+                    </g>
+                    <circle cx="70" cy="70" r="13" fill="#b23a2b" stroke="#2b1e17" stroke-width="5"/>
+                    <circle cx="70" cy="70" r="3.5" fill="#fffaf0"/>
+                </svg>
+            </div>
+        </header>
+
+        <section class="card">
             <div class="toolbar">
-                <a href="/">Retour</a>
+                <a href="/">&#8592; Retour</a>
                 <span id="status" class="meta">Chargement…</span>
             </div>
             <pre id="logBox" class="logs" tabindex="0"></pre>
-        </div>
+        </section>
+
+        <p class="note">Le journal suit l'appareil en direct. Il suffit de faire défiler
+           pour prendre du recul ; ça reprend tout seul quand on revient en bas.</p>
     </div>
     <script>
         const logBox = document.getElementById('logBox');
@@ -400,4 +1118,5 @@ static const char kLogPageHtml[] = R"html(<!DOCTYPE html>
         loadInitialLogs();
     </script>
 </body>
-</html>)html";
+</html>
+)html";

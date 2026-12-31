@@ -3,6 +3,7 @@
 #include "DebugUtils.h"
 #include "Initialization.h"
 #include "icons.h"
+#include "../BootLogo.h"
 #include "../services/INetworkService.h"
 #include "../services/IWebServerService.h"
 #include "../services/IStorage.h"
@@ -34,10 +35,14 @@ bool Initialization::update(bool forceRedraw) {
 
 
 void Initialization::drawScreen() {
+    // Show the full-screen vintage splash while WiFiManager tries the stored
+    // network. It is replaced by status lines only when there is something
+    // useful to say (captive portal, failure, web server or IP address).
+    _display->setDrawColor(1);
+    _display->setBitmapMode(0);
     _display->clearBuffer();
-    _display->setFont(u8g2_font_t0_11_tf);
-    _buffer.pushLine("Connexion au WiFi...");
-    renderBuffer();
+    _display->drawXBMP(0, 0, 128, 64, bootLogo);
+    _display->sendBuffer();
 
     // Use the injected network service to connect; continue on failure after a short timeout
     bool wifiConnected = false;
