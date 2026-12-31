@@ -85,10 +85,15 @@ static const char kWebPageHtml[] = R"html(<!DOCTYPE html>
             content: "";
             position: absolute;
             inset: 0 0 auto 0;
-            height: 14px;
-            border-bottom: 2px solid var(--ink);
+            /* The layer is at least as tall as the card's inner top radius (30px
+               outer radius - 3px border); otherwise CSS scales the 27px radius
+               down to fit the 14px band and the stripe clips short of the curve. */
+            height: 27px;
             border-radius: 27px 27px 0 0;
-            background: repeating-linear-gradient(90deg, var(--red) 0 14px, var(--cream) 14px 28px);
+            background:
+                linear-gradient(var(--ink), var(--ink)) 0 14px / 100% 2px no-repeat,
+                repeating-linear-gradient(90deg, var(--red) 0 14px, var(--cream) 14px 28px) 0 0 / 100% 14px no-repeat;
+            pointer-events: none;
         }
         .masthead::after {
             content: "★";
@@ -815,10 +820,15 @@ static const char kLogPageHtml[] = R"html(<!DOCTYPE html>
             content: "";
             position: absolute;
             inset: 0 0 auto 0;
-            height: 14px;
-            border-bottom: 2px solid var(--ink);
+            /* The layer is at least as tall as the card's inner top radius (30px
+               outer radius - 3px border); otherwise CSS scales the 27px radius
+               down to fit the 14px band and the stripe clips short of the curve. */
+            height: 27px;
             border-radius: 27px 27px 0 0;
-            background: repeating-linear-gradient(90deg, var(--red) 0 14px, var(--cream) 14px 28px);
+            background:
+                linear-gradient(var(--ink), var(--ink)) 0 14px / 100% 2px no-repeat,
+                repeating-linear-gradient(90deg, var(--red) 0 14px, var(--cream) 14px 28px) 0 0 / 100% 14px no-repeat;
+            pointer-events: none;
         }
         .title-wrap { min-width: 0; }
         .kicker {
