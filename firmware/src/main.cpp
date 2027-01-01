@@ -37,14 +37,14 @@
 #include "TemperatureController.h"
 #include "AppContextDecl.h"
 
-#define DS18B20_PIN       GPIO_NUM_20 //update prototype
-#define COOLING_RELAY_PIN GPIO_NUM_2  //update prototype
-#define HEATING_RELAY_PIN GPIO_NUM_1  //update prototype
-#define ENCODER_CLK       GPIO_NUM_6  //update prototype
-#define ENCODER_DT        GPIO_NUM_7  //update prototype
+#define HEATING_RELAY_PIN GPIO_NUM_1
+#define COOLING_RELAY_PIN GPIO_NUM_2
 #define ENCODER_SW        GPIO_NUM_5
-#define PROOFING_LED_PIN  GPIO_NUM_10 //update prototype
-#define COOLING_LED_PIN   GPIO_NUM_21 //update prototype
+#define ENCODER_CLK       GPIO_NUM_6
+#define ENCODER_DT        GPIO_NUM_7
+#define PROOFING_LED_PIN  GPIO_NUM_10
+#define COOLING_LED_PIN   GPIO_NUM_20
+#define DS18B20_PIN       GPIO_NUM_21
 
 // Global objects
 DisplayManager displayManager(U8G2_R0);
