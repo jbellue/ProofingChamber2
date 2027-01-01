@@ -70,16 +70,7 @@
         }
       },
       "diff_pair_dimensions": [],
-      "drc_exclusions": [
-        [
-          "courtyards_overlap|232532500|120505000|ab7551b9-d612-4caf-a41a-a565751f533d|dee17f16-1ddc-443d-a93e-db3cd2a28965",
-          ""
-        ],
-        [
-          "courtyards_overlap|232532500|130505000|97a49e32-4926-44d6-b22e-22e05b847e00|dee17f16-1ddc-443d-a93e-db3cd2a28965",
-          ""
-        ]
-      ],
+      "drc_exclusions": [],
       "meta": {
         "version": 2
       },
@@ -562,7 +553,7 @@
     "last_paths": {
       "gencad": "",
       "idf": "",
-      "netlist": "",
+      "netlist": "./",
       "plot": "",
       "pos_files": "",
       "specctra_dsn": "",
@@ -698,7 +689,7 @@
         "uuid": "1c39e677-b9ff-4525-82ac-cc106e538deb"
       }
     ],
-    "used_designators": "#PWR12-14,J2-4",
+    "used_designators": "#PWR8,#PWR12-15,J2-5",
     "variants": []
   },
   "sheets": [
